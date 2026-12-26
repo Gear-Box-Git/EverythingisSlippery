@@ -10,16 +10,20 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "playtest": "tsx tools/playtest.ts",
-    "build:single": "npm run build && node tools/single-file.mjs"
+    "build:single": "npm run build && node tools/single-file.mjs",
+    "build:server": "vite build --ssr server/node.ts --outDir dist-server",
+    "start": "node dist-server/node.js"
   },
   "dependencies": {
     "@fontsource/bowlby-one": "^6.0.0",
     "@fontsource/figtree": "^6.0.0",
-    "three": "^0.188.0"
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
+    "@types/ws": "^8.18.2",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
