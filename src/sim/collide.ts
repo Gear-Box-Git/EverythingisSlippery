@@ -13,6 +13,12 @@ export interface Contact {
   py: number;
 }
 
+/** Free to be bumped, pushed or grabbed: not in someone's hands or in a trolley. */
+export const isLoose = (b: Body) => b.alive && b.heldBy < 0 && b.inside < 0;
+
+/** Distance from the middle to the furthest side. */
+export const girth = (b: Body) => (b.r > 0 ? b.r : Math.max(b.hx, b.hy));
+
 export const invMass = (b: Body) => (b.mass > 0 ? 1 / b.mass : 0);
 
 /** Players never spin, so that a bump can't turn them away from their aim. */

@@ -39,6 +39,12 @@ export interface Body {
   support: number;
   /** The player index carrying it, or -1. */
   heldBy: number;
+  /** The trolley or chair it is in or on, or -1. Riders and groceries move with it. */
+  inside: number;
+  /** Ticks of spray left. */
+  fuel: number;
+  /** Ticks until it leaves the game, or 0 to stay. */
+  leaves: number;
   /** A body it passes through for a moment, so a throw never hits the thrower. */
   ignore: number;
   ignoreTicks: number;
@@ -64,6 +70,12 @@ export interface Player {
   gripX: number;
   gripY: number;
   gripLength: number;
+  /** Body id of what they ride, or -1. */
+  riding: number;
+  /** The grippy sock: 0 none, 1 wearing it, 2 stopping on it. */
+  grippy: number;
+  /** Ticks that grab has reached for something and found nothing. */
+  reaching: number;
   /** Grab must be let go before it works again. */
   grabLocked: boolean;
   socks: number;
@@ -76,7 +88,7 @@ export type GameEvent =
   | { type: 'bump'; x: number; y: number; z: number; speed: number; a: number; b: number }
   | { type: 'shove'; player: number; target: number; notch: number; x: number; y: number }
   | { type: 'throw'; player: number; item: number; notch: number }
-  | { type: 'sock' | 'whiff' | 'pickup' | 'drop' | 'grip' | 'flop' | 'getup' | 'knock'; player: number }
+  | { type: 'sock' | 'whiff' | 'pickup' | 'drop' | 'grip' | 'flop' | 'getup' | 'knock' | 'mount' | 'dismount' | 'stow' | 'climb' | 'spray' | 'brake'; player: number }
   | { type: 'spill'; x: number; y: number; surface: number; radius: number }
   | { type: 'land'; body: number; speed: number };
 
@@ -146,6 +158,9 @@ export function addBody(w: World, kind: Kind, x: number, y: number, o: BodyOptio
     spin: 0,
     support: FLOOR,
     heldBy: -1,
+    inside: -1,
+    fuel: def.jet?.ticks ?? 0,
+    leaves: 0,
     ignore: -1,
     ignoreTicks: 0,
   };
@@ -166,6 +181,9 @@ export function addPlayer(w: World, x: number, y: number, facing = 0): Player {
     gripX: 0,
     gripY: 0,
     gripLength: 0,
+    riding: -1,
+    grippy: 0,
+    reaching: 0,
     grabLocked: false,
     socks: 2,
     butter: 0,

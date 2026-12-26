@@ -75,6 +75,31 @@ export const FLOP = {
   safeTicks: 60,
 };
 
+export const RIDE = {
+  reach: 0.6,
+  /** A rider can only scoot and lean: these scale the shuffle. */
+  scoot: 0.35,
+  scootSpeed: 0.4,
+  lean: 0.85,
+  /** A bump harder than this throws the rider out. */
+  throwOutSpeed: 4.6,
+  /** A bump harder than this bounces one thing out of the basket. */
+  loseItemSpeed: 3.2,
+  /** How quickly wheels swing round to face the way they roll. */
+  swing: 7,
+};
+
+export const JET = { reach: 2.8, cone: 0.88, blow: 130 };
+
+export const GRIPPY = {
+  /** Ticks of holding grab on nothing before the sock bites. */
+  delay: 7,
+  brake: 26,
+};
+
+/** How fast you haul yourself back on to a rug by its fringe. */
+export const CLIMB_SPEED = 0.7;
+
 export const SOCK = {
   /** Extra friction for each bare foot. */
   bareFriction: 0.045,
