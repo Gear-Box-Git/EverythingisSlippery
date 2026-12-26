@@ -6,6 +6,7 @@ import { rugCues } from '../src/modes/rug/cues';
 import { Phase, stateOf } from '../src/modes/rug/state';
 import { EVENTS, POINTS, RUG } from '../src/modes/rug/tuning';
 import { startMode, stepMode } from '../src/modes/run';
+import { closestPoint } from '../src/sim/collide';
 import { LINE_STRIDE, forecast } from '../src/sim/predict';
 import { Surface } from '../src/sim/tuning';
 import { type Input, NO_INPUT, type World, cloneWorld, hashWorld } from '../src/sim/world';
@@ -158,6 +159,13 @@ describe('a round', () => {
       if (stateOf(w).clock === EVENTS.roomService + 90) expect([...w.floor.cells]).toContain(Surface.Butter);
       if (stateOf(w).clock === EVENTS.bubbles + 5) expect([...w.floor.cells]).toContain(Surface.Suds);
       if (stateOf(w).clock === EVENTS.polisher + 60) expect(w.bodies.some((b) => b.kind === 'polisher' && b.alive)).toBe(true);
+      // Nothing stops it, so its way has to be clear of everything fixed.
+      const polisher = w.bodies.find((b) => b.kind === 'polisher' && b.alive);
+      for (const b of w.bodies) {
+        if (!polisher || !['fountain', 'column', 'receptionDesk'].includes(b.kind)) continue;
+        const q = closestPoint(b, polisher.x, polisher.y);
+        expect(q.inside ? 0 : Math.hypot(q.x - polisher.x, q.y - polisher.y)).toBeGreaterThan(polisher.r);
+      }
     }
     expect(seen).toMatchObject({ 'rug-lift1': EVENTS.roomService, 'rug-lift2': EVENTS.luggage, 'rug-foam': EVENTS.bubbles, polisher: EVENTS.polisher });
   });
