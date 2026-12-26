@@ -3,10 +3,16 @@ import '@fontsource/figtree/latin-600.css';
 import '@fontsource/figtree/latin-800.css';
 import './ui/style.css';
 import { App } from './game/app';
-import { SILENT } from './game/audio';
+import * as audio from './audio';
 import { Game } from './game/game';
+import { onSettings, settings } from './game/settings';
 
-const app = new App(SILENT);
+const app = new App(audio);
+const volumes = (): void => audio.setVolumes(settings);
+volumes();
+onSettings(volumes);
+for (const event of ['keydown', 'pointerdown'] as const) addEventListener(event, audio.unlock, true);
+
 const game = new Game(app);
 game.open(new URLSearchParams(location.search));
 
