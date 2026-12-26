@@ -1,0 +1,1069 @@
+{
+  "amb-office": {
+    "files": [
+      "amb-office-1.mp3"
+    ],
+    "loop": {
+      "start": 0.15,
+      "end": 16.15
+    },
+    "group": "ambience",
+    "length": 16.0
+  },
+  "amb-restaurant": {
+    "files": [
+      "amb-restaurant-1.mp3"
+    ],
+    "loop": {
+      "start": 0.15,
+      "end": 16.15
+    },
+    "group": "ambience",
+    "length": 16.0
+  },
+  "amb-supermarket": {
+    "files": [
+      "amb-supermarket-1.mp3"
+    ],
+    "loop": {
+      "start": 0.15,
+      "end": 16.15
+    },
+    "group": "ambience",
+    "length": 16.0
+  },
+  "amb-museum": {
+    "files": [
+      "amb-museum-1.mp3"
+    ],
+    "loop": {
+      "start": 0.15,
+      "end": 16.15
+    },
+    "group": "ambience",
+    "length": 16.0
+  },
+  "amb-lobby": {
+    "files": [
+      "amb-lobby-1.mp3"
+    ],
+    "loop": {
+      "start": 0.15,
+      "end": 16.15
+    },
+    "group": "ambience",
+    "length": 16.0
+  },
+  "shuffle": {
+    "files": [
+      "shuffle-1.mp3",
+      "shuffle-2.mp3",
+      "shuffle-3.mp3",
+      "shuffle-4.mp3"
+    ],
+    "group": "effects",
+    "length": 0.24
+  },
+  "shove": {
+    "files": [
+      "shove-1.mp3",
+      "shove-2.mp3",
+      "shove-3.mp3"
+    ],
+    "group": "effects",
+    "length": 0.285
+  },
+  "shove-heavy": {
+    "files": [
+      "shove-heavy-1.mp3",
+      "shove-heavy-2.mp3"
+    ],
+    "group": "effects",
+    "length": 0.45
+  },
+  "throw": {
+    "files": [
+      "throw-1.mp3",
+      "throw-2.mp3",
+      "throw-3.mp3"
+    ],
+    "group": "effects",
+    "length": 0.35
+  },
+  "grab": {
+    "files": [
+      "grab-1.mp3",
+      "grab-2.mp3",
+      "grab-3.mp3"
+    ],
+    "group": "effects",
+    "length": 0.18
+  },
+  "release": {
+    "files": [
+      "release-1.mp3",
+      "release-2.mp3"
+    ],
+    "group": "effects",
+    "length": 0.13
+  },
+  "swing": {
+    "files": [
+      "swing-1.mp3",
+      "swing-2.mp3"
+    ],
+    "group": "effects",
+    "length": 0.495
+  },
+  "flop": {
+    "files": [
+      "flop-1.mp3",
+      "flop-2.mp3",
+      "flop-3.mp3"
+    ],
+    "group": "effects",
+    "length": 0.268
+  },
+  "get-up": {
+    "files": [
+      "get-up-1.mp3",
+      "get-up-2.mp3"
+    ],
+    "group": "effects",
+    "length": 0.45
+  },
+  "sock-off": {
+    "files": [
+      "sock-off-1.mp3",
+      "sock-off-2.mp3"
+    ],
+    "group": "effects",
+    "length": 0.321
+  },
+  "sock-throw": {
+    "files": [
+      "sock-throw-1.mp3",
+      "sock-throw-2.mp3"
+    ],
+    "group": "effects",
+    "length": 0.337
+  },
+  "bare-squeak": {
+    "files": [
+      "bare-squeak-1.mp3",
+      "bare-squeak-2.mp3",
+      "bare-squeak-3.mp3",
+      "bare-squeak-4.mp3"
+    ],
+    "group": "effects",
+    "length": 0.21
+  },
+  "enter-butter": {
+    "files": [
+      "enter-butter-1.mp3",
+      "enter-butter-2.mp3",
+      "enter-butter-3.mp3"
+    ],
+    "group": "effects",
+    "length": 0.33
+  },
+  "enter-suds": {
+    "files": [
+      "enter-suds-1.mp3",
+      "enter-suds-2.mp3",
+      "enter-suds-3.mp3"
+    ],
+    "group": "effects",
+    "length": 0.31
+  },
+  "enter-honey": {
+    "files": [
+      "enter-honey-1.mp3",
+      "enter-honey-2.mp3",
+      "enter-honey-3.mp3"
+    ],
+    "group": "effects",
+    "length": 0.37
+  },
+  "leave-honey": {
+    "files": [
+      "leave-honey-1.mp3",
+      "leave-honey-2.mp3"
+    ],
+    "group": "effects",
+    "length": 0.371
+  },
+  "enter-rug": {
+    "files": [
+      "enter-rug-1.mp3",
+      "enter-rug-2.mp3"
+    ],
+    "group": "effects",
+    "length": 0.191
+  },
+  "sock-grip": {
+    "files": [
+      "sock-grip-1.mp3",
+      "sock-grip-2.mp3"
+    ],
+    "group": "effects",
+    "length": 0.47
+  },
+  "sock-worn-out": {
+    "files": [
+      "sock-worn-out-1.mp3"
+    ],
+    "group": "effects",
+    "length": 0.895
+  },
+  "event-warning": {
+    "files": [
+      "event-warning-1.mp3"
+    ],
+    "group": "effects",
+    "length": 1.51
+  },
+  "furniture-drift": {
+    "files": [
+      "furniture-drift-1.mp3",
+      "furniture-drift-2.mp3"
+    ],
+    "group": "effects",
+    "length": 0.96
+  },
+  "polisher-start": {
+    "files": [
+      "polisher-start-1.mp3"
+    ],
+    "group": "effects",
+    "length": 1.32
+  },
+  "polisher": {
+    "files": [
+      "polisher-1.mp3"
+    ],
+    "loop": {
+      "start": 0.15,
+      "end": 4.15
+    },
+    "group": "effects",
+    "length": 4.0
+  },
+  "polisher-hit": {
+    "files": [
+      "polisher-hit-1.mp3",
+      "polisher-hit-2.mp3"
+    ],
+    "group": "effects",
+    "length": 0.51
+  },
+  "polisher-stop": {
+    "files": [
+      "polisher-stop-1.mp3"
+    ],
+    "group": "effects",
+    "length": 1.33
+  },
+  "sock-award": {
+    "files": [
+      "sock-award-1.mp3"
+    ],
+    "group": "effects",
+    "length": 1.61
+  },
+  "order-new": {
+    "files": [
+      "order-new-1.mp3",
+      "order-new-2.mp3"
+    ],
+    "group": "effects",
+    "length": 1.05
+  },
+  "order-served": {
+    "files": [
+      "order-served-1.mp3",
+      "order-served-2.mp3"
+    ],
+    "group": "effects",
+    "length": 1.21
+  },
+  "order-hurry": {
+    "files": [
+      "order-hurry-1.mp3"
+    ],
+    "group": "effects",
+    "length": 0.81
+  },
+  "order-lost": {
+    "files": [
+      "order-lost-1.mp3"
+    ],
+    "group": "effects",
+    "length": 1.205
+  },
+  "item-pickup": {
+    "files": [
+      "item-pickup-1.mp3",
+      "item-pickup-2.mp3",
+      "item-pickup-3.mp3"
+    ],
+    "group": "effects",
+    "length": 0.51
+  },
+  "checkout-beep": {
+    "files": [
+      "checkout-beep-1.mp3"
+    ],
+    "group": "effects",
+    "length": 0.183
+  },
+  "checkout-short": {
+    "files": [
+      "checkout-short-1.mp3"
+    ],
+    "group": "effects",
+    "length": 0.81
+  },
+  "trolley-boost": {
+    "files": [
+      "trolley-boost-1.mp3",
+      "trolley-boost-2.mp3"
+    ],
+    "group": "effects",
+    "length": 0.71
+  },
+  "finish-line": {
+    "files": [
+      "finish-line-1.mp3"
+    ],
+    "group": "effects",
+    "length": 1.91
+  },
+  "laser": {
+    "files": [
+      "laser-1.mp3"
+    ],
+    "loop": {
+      "start": 0.15,
+      "end": 4.15
+    },
+    "group": "effects",
+    "length": 4.0
+  },
+  "laser-trip": {
+    "files": [
+      "laser-trip-1.mp3"
+    ],
+    "group": "effects",
+    "length": 1.01
+  },
+  "alarm": {
+    "files": [
+      "alarm-1.mp3"
+    ],
+    "loop": {
+      "start": 0.15,
+      "end": 3.35
+    },
+    "group": "effects",
+    "length": 3.2
+  },
+  "guard-whistle": {
+    "files": [
+      "guard-whistle-1.mp3"
+    ],
+    "group": "effects",
+    "length": 0.63
+  },
+  "chain-link": {
+    "files": [
+      "chain-link-1.mp3",
+      "chain-link-2.mp3"
+    ],
+    "group": "effects",
+    "length": 0.81
+  },
+  "chain-snap": {
+    "files": [
+      "chain-snap-1.mp3",
+      "chain-snap-2.mp3"
+    ],
+    "group": "effects",
+    "length": 0.64
+  },
+  "knocked-out": {
+    "files": [
+      "knocked-out-1.mp3",
+      "knocked-out-2.mp3"
+    ],
+    "group": "effects",
+    "length": 1.467
+  },
+  "item-burn": {
+    "files": [
+      "item-burn-1.mp3",
+      "item-burn-2.mp3"
+    ],
+    "group": "effects",
+    "length": 0.63
+  },
+  "plate-up": {
+    "files": [
+      "plate-up-1.mp3",
+      "plate-up-2.mp3",
+      "plate-up-3.mp3"
+    ],
+    "group": "effects",
+    "length": 0.29
+  },
+  "plate-off": {
+    "files": [
+      "plate-off-1.mp3",
+      "plate-off-2.mp3"
+    ],
+    "group": "effects",
+    "length": 0.497
+  },
+  "duck-creak": {
+    "files": [
+      "duck-creak-1.mp3",
+      "duck-creak-2.mp3",
+      "duck-creak-3.mp3"
+    ],
+    "group": "effects",
+    "length": 0.36
+  },
+  "duck-loose": {
+    "files": [
+      "duck-loose-1.mp3"
+    ],
+    "group": "effects",
+    "length": 1.46
+  },
+  "lift-arrive": {
+    "files": [
+      "lift-arrive-1.mp3"
+    ],
+    "group": "effects",
+    "length": 2.137
+  },
+  "bump-player": {
+    "files": [
+      "bump-player-1.mp3",
+      "bump-player-2.mp3",
+      "bump-player-3.mp3"
+    ],
+    "group": "effects",
+    "length": 0.18
+  },
+  "hit-wall": {
+    "files": [
+      "hit-wall-1.mp3",
+      "hit-wall-2.mp3",
+      "hit-wall-3.mp3"
+    ],
+    "group": "effects",
+    "length": 0.26
+  },
+  "hit-wood": {
+    "files": [
+      "hit-wood-1.mp3",
+      "hit-wood-2.mp3",
+      "hit-wood-3.mp3",
+      "hit-wood-4.mp3"
+    ],
+    "group": "effects",
+    "length": 0.283
+  },
+  "hit-metal": {
+    "files": [
+      "hit-metal-1.mp3",
+      "hit-metal-2.mp3",
+      "hit-metal-3.mp3",
+      "hit-metal-4.mp3"
+    ],
+    "group": "effects",
+    "length": 0.91
+  },
+  "hit-ceramic": {
+    "files": [
+      "hit-ceramic-1.mp3",
+      "hit-ceramic-2.mp3",
+      "hit-ceramic-3.mp3",
+      "hit-ceramic-4.mp3"
+    ],
+    "group": "effects",
+    "length": 0.374
+  },
+  "hit-glass": {
+    "files": [
+      "hit-glass-1.mp3",
+      "hit-glass-2.mp3"
+    ],
+    "group": "effects",
+    "length": 0.672
+  },
+  "hit-soft": {
+    "files": [
+      "hit-soft-1.mp3",
+      "hit-soft-2.mp3",
+      "hit-soft-3.mp3"
+    ],
+    "group": "effects",
+    "length": 0.18
+  },
+  "hit-can": {
+    "files": [
+      "hit-can-1.mp3",
+      "hit-can-2.mp3",
+      "hit-can-3.mp3",
+      "hit-can-4.mp3"
+    ],
+    "group": "effects",
+    "length": 0.356
+  },
+  "hit-trolley": {
+    "files": [
+      "hit-trolley-1.mp3",
+      "hit-trolley-2.mp3",
+      "hit-trolley-3.mp3"
+    ],
+    "group": "effects",
+    "length": 0.698
+  },
+  "break-plate": {
+    "files": [
+      "break-plate-1.mp3",
+      "break-plate-2.mp3",
+      "break-plate-3.mp3"
+    ],
+    "group": "effects",
+    "length": 0.797
+  },
+  "break-glass": {
+    "files": [
+      "break-glass-1.mp3",
+      "break-glass-2.mp3"
+    ],
+    "group": "effects",
+    "length": 0.635
+  },
+  "plates-wobble": {
+    "files": [
+      "plates-wobble-1.mp3"
+    ],
+    "loop": {
+      "start": 0.15,
+      "end": 4.15
+    },
+    "group": "effects",
+    "length": 4.0
+  },
+  "spill-butter": {
+    "files": [
+      "spill-butter-1.mp3",
+      "spill-butter-2.mp3"
+    ],
+    "group": "effects",
+    "length": 0.51
+  },
+  "spill-suds": {
+    "files": [
+      "spill-suds-1.mp3",
+      "spill-suds-2.mp3"
+    ],
+    "group": "effects",
+    "length": 0.732
+  },
+  "spill-honey": {
+    "files": [
+      "spill-honey-1.mp3",
+      "spill-honey-2.mp3"
+    ],
+    "group": "effects",
+    "length": 0.76
+  },
+  "spill-food": {
+    "files": [
+      "spill-food-1.mp3",
+      "spill-food-2.mp3",
+      "spill-food-3.mp3"
+    ],
+    "group": "effects",
+    "length": 0.32
+  },
+  "extinguisher": {
+    "files": [
+      "extinguisher-1.mp3"
+    ],
+    "loop": {
+      "start": 0.15,
+      "end": 3.15
+    },
+    "group": "effects",
+    "length": 3.0
+  },
+  "extinguisher-end": {
+    "files": [
+      "extinguisher-end-1.mp3"
+    ],
+    "group": "effects",
+    "length": 0.81
+  },
+  "splash": {
+    "files": [
+      "splash-1.mp3",
+      "splash-2.mp3",
+      "splash-3.mp3"
+    ],
+    "group": "effects",
+    "length": 0.96
+  },
+  "rug-lurch": {
+    "files": [
+      "rug-lurch-1.mp3",
+      "rug-lurch-2.mp3"
+    ],
+    "group": "effects",
+    "length": 0.61
+  },
+  "fringe-grab": {
+    "files": [
+      "fringe-grab-1.mp3",
+      "fringe-grab-2.mp3"
+    ],
+    "group": "effects",
+    "length": 0.23
+  },
+  "fringe-climb": {
+    "files": [
+      "fringe-climb-1.mp3"
+    ],
+    "group": "effects",
+    "length": 0.87
+  },
+  "vase-smash": {
+    "files": [
+      "vase-smash-1.mp3",
+      "vase-smash-2.mp3"
+    ],
+    "group": "effects",
+    "length": 1.058
+  },
+  "foam-up": {
+    "files": [
+      "foam-up-1.mp3",
+      "foam-up-2.mp3"
+    ],
+    "group": "effects",
+    "length": 1.51
+  },
+  "ui-move": {
+    "files": [
+      "ui-move-1.mp3"
+    ],
+    "group": "interface",
+    "length": 0.23
+  },
+  "ui-select": {
+    "files": [
+      "ui-select-1.mp3"
+    ],
+    "group": "interface",
+    "length": 0.71
+  },
+  "ui-back": {
+    "files": [
+      "ui-back-1.mp3"
+    ],
+    "group": "interface",
+    "length": 0.61
+  },
+  "ui-toggle": {
+    "files": [
+      "ui-toggle-1.mp3"
+    ],
+    "group": "interface",
+    "length": 0.345
+  },
+  "ui-slider": {
+    "files": [
+      "ui-slider-1.mp3"
+    ],
+    "group": "interface",
+    "length": 0.13
+  },
+  "ui-error": {
+    "files": [
+      "ui-error-1.mp3"
+    ],
+    "group": "interface",
+    "length": 0.71
+  },
+  "ui-join": {
+    "files": [
+      "ui-join-1.mp3"
+    ],
+    "group": "interface",
+    "length": 0.91
+  },
+  "ui-leave": {
+    "files": [
+      "ui-leave-1.mp3"
+    ],
+    "group": "interface",
+    "length": 0.809
+  },
+  "ui-ready": {
+    "files": [
+      "ui-ready-1.mp3"
+    ],
+    "group": "interface",
+    "length": 1.01
+  },
+  "ui-pause": {
+    "files": [
+      "ui-pause-1.mp3"
+    ],
+    "group": "interface",
+    "length": 0.96
+  },
+  "ui-resume": {
+    "files": [
+      "ui-resume-1.mp3"
+    ],
+    "group": "interface",
+    "length": 0.86
+  },
+  "countdown-tick": {
+    "files": [
+      "countdown-tick-1.mp3"
+    ],
+    "group": "interface",
+    "length": 0.61
+  },
+  "countdown-go": {
+    "files": [
+      "countdown-go-1.mp3"
+    ],
+    "group": "interface",
+    "length": 1.51
+  },
+  "hurry": {
+    "files": [
+      "hurry-1.mp3"
+    ],
+    "group": "interface",
+    "length": 1.41
+  },
+  "last-seconds": {
+    "files": [
+      "last-seconds-1.mp3"
+    ],
+    "group": "interface",
+    "length": 0.56
+  },
+  "time-up": {
+    "files": [
+      "time-up-1.mp3"
+    ],
+    "group": "interface",
+    "length": 1.808
+  },
+  "score-tick": {
+    "files": [
+      "score-tick-1.mp3"
+    ],
+    "group": "interface",
+    "length": 0.17
+  },
+  "score-gain": {
+    "files": [
+      "score-gain-1.mp3"
+    ],
+    "group": "interface",
+    "length": 0.91
+  },
+  "score-loss": {
+    "files": [
+      "score-loss-1.mp3"
+    ],
+    "group": "interface",
+    "length": 0.859
+  },
+  "rank-up": {
+    "files": [
+      "rank-up-1.mp3"
+    ],
+    "group": "interface",
+    "length": 1.104
+  },
+  "round-win": {
+    "files": [
+      "round-win-1.mp3"
+    ],
+    "group": "interface",
+    "length": 2.71
+  },
+  "match-win": {
+    "files": [
+      "match-win-1.mp3"
+    ],
+    "group": "interface",
+    "length": 5.01
+  },
+  "draw": {
+    "files": [
+      "draw-1.mp3"
+    ],
+    "group": "interface",
+    "length": 2.009
+  },
+  "tutorial-step": {
+    "files": [
+      "tutorial-step-1.mp3"
+    ],
+    "group": "interface",
+    "length": 0.91
+  },
+  "tutorial-done": {
+    "files": [
+      "tutorial-done-1.mp3"
+    ],
+    "group": "interface",
+    "length": 2.206
+  },
+  "podium-place": {
+    "files": [
+      "podium-place-1.mp3"
+    ],
+    "group": "interface",
+    "length": 1.01
+  },
+  "ticker": {
+    "files": [
+      "ticker-1.mp3"
+    ],
+    "group": "interface",
+    "length": 0.1
+  },
+  "slide-wax": {
+    "files": [
+      "slide-wax-1.mp3"
+    ],
+    "loop": {
+      "start": 0.15,
+      "end": 5.15
+    },
+    "group": "effects",
+    "length": 5.0
+  },
+  "slide-butter": {
+    "files": [
+      "slide-butter-1.mp3"
+    ],
+    "loop": {
+      "start": 0.15,
+      "end": 5.15
+    },
+    "group": "effects",
+    "length": 5.0
+  },
+  "slide-suds": {
+    "files": [
+      "slide-suds-1.mp3"
+    ],
+    "loop": {
+      "start": 0.15,
+      "end": 5.15
+    },
+    "group": "effects",
+    "length": 5.0
+  },
+  "slide-honey": {
+    "files": [
+      "slide-honey-1.mp3"
+    ],
+    "loop": {
+      "start": 0.15,
+      "end": 5.15
+    },
+    "group": "effects",
+    "length": 5.0
+  },
+  "slide-rug": {
+    "files": [
+      "slide-rug-1.mp3"
+    ],
+    "loop": {
+      "start": 0.15,
+      "end": 5.15
+    },
+    "group": "effects",
+    "length": 5.0
+  },
+  "slide-belly": {
+    "files": [
+      "slide-belly-1.mp3"
+    ],
+    "loop": {
+      "start": 0.15,
+      "end": 5.15
+    },
+    "group": "effects",
+    "length": 5.0
+  },
+  "slide-furniture": {
+    "files": [
+      "slide-furniture-1.mp3"
+    ],
+    "loop": {
+      "start": 0.15,
+      "end": 5.15
+    },
+    "group": "effects",
+    "length": 5.0
+  },
+  "slide-trolley": {
+    "files": [
+      "slide-trolley-1.mp3"
+    ],
+    "loop": {
+      "start": 0.15,
+      "end": 5.15
+    },
+    "group": "effects",
+    "length": 5.0
+  },
+  "slide-chair": {
+    "files": [
+      "slide-chair-1.mp3"
+    ],
+    "loop": {
+      "start": 0.15,
+      "end": 5.15
+    },
+    "group": "effects",
+    "length": 5.0
+  },
+  "slide-barefoot": {
+    "files": [
+      "slide-barefoot-1.mp3"
+    ],
+    "loop": {
+      "start": 0.15,
+      "end": 5.15
+    },
+    "group": "effects",
+    "length": 5.0
+  },
+  "voice-whoa": {
+    "files": [
+      "voice-whoa-1.mp3",
+      "voice-whoa-2.mp3",
+      "voice-whoa-3.mp3",
+      "voice-whoa-4.mp3"
+    ],
+    "group": "voices",
+    "length": 0.958
+  },
+  "voice-oof": {
+    "files": [
+      "voice-oof-1.mp3",
+      "voice-oof-2.mp3",
+      "voice-oof-3.mp3",
+      "voice-oof-4.mp3"
+    ],
+    "group": "voices",
+    "length": 0.298
+  },
+  "voice-effort": {
+    "files": [
+      "voice-effort-1.mp3",
+      "voice-effort-2.mp3",
+      "voice-effort-3.mp3"
+    ],
+    "group": "voices",
+    "length": 0.358
+  },
+  "voice-cheer": {
+    "files": [
+      "voice-cheer-1.mp3",
+      "voice-cheer-2.mp3",
+      "voice-cheer-3.mp3"
+    ],
+    "group": "voices",
+    "length": 0.76
+  },
+  "voice-laugh": {
+    "files": [
+      "voice-laugh-1.mp3",
+      "voice-laugh-2.mp3"
+    ],
+    "group": "voices",
+    "length": 0.711
+  },
+  "voice-panic": {
+    "files": [
+      "voice-panic-1.mp3",
+      "voice-panic-2.mp3"
+    ],
+    "group": "voices",
+    "length": 0.86
+  },
+  "guard-huh": {
+    "files": [
+      "guard-huh-1.mp3",
+      "guard-huh-2.mp3",
+      "guard-huh-3.mp3"
+    ],
+    "group": "voices",
+    "length": 0.841
+  },
+  "guard-slip": {
+    "files": [
+      "guard-slip-1.mp3",
+      "guard-slip-2.mp3"
+    ],
+    "group": "voices",
+    "length": 1.012
+  },
+  "duck-grab": {
+    "files": [
+      "duck-grab-1.mp3"
+    ],
+    "group": "effects",
+    "length": 1.51
+  },
+  "duck-squeak": {
+    "files": [
+      "duck-squeak-1.mp3",
+      "duck-squeak-2.mp3",
+      "duck-squeak-3.mp3"
+    ],
+    "group": "effects",
+    "length": 0.32
+  },
+  "guard-oi": {
+    "files": [
+      "guard-oi-1.mp3",
+      "guard-oi-2.mp3"
+    ],
+    "group": "voices",
+    "length": 0.42
+  },
+  "guard-dive": {
+    "files": [
+      "guard-dive-1.mp3"
+    ],
+    "group": "voices",
+    "length": 0.69
+  },
+  "guard-down": {
+    "files": [
+      "guard-down-1.mp3"
+    ],
+    "group": "voices",
+    "length": 1.225
+  }
+}

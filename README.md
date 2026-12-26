@@ -18,6 +18,7 @@ npm run build    # a folder you can host anywhere: dist/
 | `src/maps` | What is in each room | Uses `src/sim` only |
 | `src/modes` | Rules and scoring for each mode | Uses `src/sim` and `src/maps` only |
 | `src/render` | Rooms, props, characters, effects | Reads the simulation, never changes it |
+| `src/audio` | Sound and music. `index.ts` is all that the game calls | Reads the simulation, never changes it |
 | `src/input`, `src/ui` | Keyboards, gamepads, on-screen cards | |
 
 The simulation runs 60 ticks a second and gives exactly the same result for the
@@ -86,3 +87,11 @@ and then `npx wrangler deploy` puts everything online (`server/cloudflare.ts`,
 a room lives in the memory of one program.
 
 A page built somewhere else can point at a server with `VITE_GAME_SERVER=wss://...`.
+**A sound:** push a `cue` event from the mode and give its name a row in
+`src/audio/cues.ts`. Bumps, slides, spills and the moves are heard without one. A new
+prop gets its material in `src/audio/materials.ts`. `/sounds.html` plays everything,
+and `tools/audio/README.md` says how the files are made and where they come from.
+
+**An effect:** `world.events` lists what happened in each tick (bumps with their speed,
+shoves, throws, spills, landings, knock-downs). Read it after each tick, as
+`GameView.react` does.
