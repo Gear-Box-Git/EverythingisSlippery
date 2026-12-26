@@ -45,6 +45,10 @@ it are done for you. Then add `src/ui/modes/<name>.ts` with a default export of
 `{ mode, show }` (see `src/game/registry.ts`). That puts it in the menu, and `show`
 adds its own cards and scenery. `practice` is the smallest example of both.
 
+**Dinner Rush:** its numbers are in `src/modes/dinnerRush/tuning.ts`. After changing one, run
+`npx tsx tools/playtestRush.ts <players> <rounds> <first seed>`, which plays whole rounds
+with clumsy test players and prints scores, spills and knock-downs.
+
 **A sound or an effect:** `world.events` lists what happened in each tick (bumps with
 their speed, shoves, throws, spills, landings, knock-downs). Read it after each tick,
 as `GameView.react` does. For sounds that last, such as a slide, read a player's body

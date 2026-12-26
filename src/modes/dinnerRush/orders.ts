@@ -27,7 +27,7 @@ export function runOrders(w: World): void {
 
   if (m.nextOrder > 0) m.nextOrder--;
   const most = Math.min(m.table.length, w.players.length + RUSH.openOrders + (isLast(w) ? 1 : 0));
-  if (m.nextOrder > 0 || open >= most) return;
+  if (m.nextOrder > 0 || open >= most || m.left < RUSH.noNewOrders) return;
   const free = m.table.map((_, t) => t).filter((t) => !m.want[t] && t !== m.lastTable);
   if (!free.length) return;
   const t = free[randomInt(w, free.length)];

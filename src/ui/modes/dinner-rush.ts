@@ -30,8 +30,7 @@ class DinnerRushShow implements ModeShow {
   private readonly plates = new THREE.Group();
   private readonly model = plateModel();
   private readonly tags: HTMLElement[] = [];
-  /** When each table's order came in, so that tickets keep their place. */
-  private readonly came: number[] = [];
+  private readonly tickets: (HTMLElement | undefined)[] = [];
 
   constructor(private readonly c: ShowContext) {
     this.banner.setAttribute('role', 'status');
@@ -43,8 +42,7 @@ class DinnerRushShow implements ModeShow {
     const { effects } = this.c.view;
     for (const e of w.events) {
       if (e.type !== 'cue') continue;
-      if (e.cue === 'order-in') this.came[e.value - 1] = w.tick;
-      else if (e.cue === 'plate-up' && e.value >= SHOW_OFF) this.pop(w, e.player, `${e.value} plates!`, 'pile');
+      if (e.cue === 'plate-up' && e.value >= SHOW_OFF) this.pop(w, e.player, `${e.value} plates!`, 'pile');
       else if (e.cue === 'smash') effects.crumbs(e.x, 0.1, e.y, 9);
       else if (e.cue === 'serve') {
         effects.pickup(e.x, 1, e.y);
@@ -63,20 +61,25 @@ class DinnerRushShow implements ModeShow {
   }
 
   private drawTickets(m: RushState): void {
-    const open = m.table.map((_, t) => t).filter((t) => m.want[t]);
-    open.sort((a, b) => (this.came[a] ?? 0) - (this.came[b] ?? 0));
-    // The bars move by CSS variables, so that the cards themselves only change with the orders.
-    setHtml(
-      this.orders,
-      open
-        .map((t) => {
-          const n = m.still[t];
-          const dish = m.want[t] - 1;
-          return `<div class="card ticket" data-table="${t}"><b class="big">Table ${t + 1}</b><span>${ICONS[dish]}${n} ${NAMES[dish][n === 1 ? 0 : 1]}</span><i class="left"></i></div>`;
-        })
-        .join(''),
-    );
-    for (const el of this.orders.children as HTMLCollectionOf<HTMLElement>) this.showTime(m, el, Number(el.dataset.table));
+    m.table.forEach((_, t) => {
+      let el = this.tickets[t];
+      if (!m.want[t]) {
+        el?.remove();
+        this.tickets[t] = undefined;
+        return;
+      }
+      // One element for as long as the order is open, so that it slides in only once.
+      if (!el) {
+        el = this.tickets[t] = make('card ticket');
+        el.append(make('big'), make('what'), make('left'));
+        el.children[0].textContent = `Table ${t + 1}`;
+        this.orders.append(el);
+      }
+      const n = m.still[t];
+      const dish = m.want[t] - 1;
+      setHtml(el.children[1] as HTMLElement, `<b class="big">${n}</b><span role="img" aria-label="${NAMES[dish][n === 1 ? 0 : 1]}">${ICONS[dish]}</span>`);
+      this.showTime(m, el, t);
+    });
   }
 
   private showTime(m: RushState, el: HTMLElement, t: number): void {
