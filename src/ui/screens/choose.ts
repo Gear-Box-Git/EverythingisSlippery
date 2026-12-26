@@ -34,9 +34,9 @@ export class Choose implements Screen {
   constructor(
     private readonly app: App,
     private readonly party: Party,
-    private readonly go: { back(): void; next(): void; learn(d: Device): void; game(): void },
+    private readonly go: { back(): void; next(): void; learn(): void; game(): void },
   ) {
-    this.show = new Showcase(app.canvas, 0xffd21f, { width: GAP * MAX_SEATS + 0.8, look: 0.25, up: 0.16 });
+    this.show = new Showcase(app.canvas, 0xffd21f, { width: GAP * MAX_SEATS + 0.8, look: 0, up: 0.16 });
     const row = pick(this.el, '.slots');
     for (let i = 0; i < MAX_SEATS; i++) row.append((this.slots[i] = make('slot')));
     pick(this.el, '[data-back]').onclick = () => go.back();
@@ -103,7 +103,7 @@ export class Choose implements Screen {
     const seat = this.party.seats[Number(b.dataset.seat)];
     const act = b.dataset.do;
     if (act === 'next') this.go.next();
-    else if (act === 'learn') this.go.learn(this.party.seats[0]?.device ?? devices()[0]);
+    else if (act === 'learn') this.go.learn();
     else if (act === 'game') this.go.game();
     else if (act === 'copy') {
       navigator.clipboard?.writeText(this.party.code ?? '').then(
@@ -179,7 +179,7 @@ export class Choose implements Screen {
     );
     setHtml(
       pick(this.el, '.foot-buttons'),
-      `${!code && n === 1 ? '<button class="card" data-do="learn">Learn to slide</button>' : ''}
+      `${!code && n ? '<button class="card" data-do="learn">Learn to slide</button>' : ''}
        ${code ? `<p class="card">${game ? `<b>${esc(gameName(game))}</b>` : host ? 'No game chosen yet' : 'The host is choosing a game'}</p>` : ''}
        ${code && host ? `<button class="card ${game ? '' : 'yellow'}" data-do="game">${game ? 'Change' : 'Choose a game'}</button>` : ''}
        ${this.canGo ? `<button class="card yellow" data-do="next">${code ? 'Start' : 'Choose a game'}</button>` : ''}`,

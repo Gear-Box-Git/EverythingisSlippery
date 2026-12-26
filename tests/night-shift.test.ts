@@ -65,6 +65,20 @@ describe('the chain', () => {
       }
   });
 
+  it('stretches out when everyone joined hands too close together', () => {
+    const w = start(2);
+    const hold = chain(w);
+    const duck = w.bodies[state(w).duck];
+    const [cx, cy] = COLUMNS[0];
+    const aim = Math.atan2(duck.y - cy, duck.x - cx);
+    for (const i of [0, 1]) Object.assign(body(w, i), { x: cx + Math.cos(aim) * 0.88 * (i + 1), y: cy + Math.sin(aim) * 0.88 * (i + 1) });
+    step(w, 5, hold);
+    expect(state(w)).toMatchObject({ links: 2, pull: 0 });
+    const out = press(Grab, Math.round(Math.cos(aim) * 127), Math.round(Math.sin(aim) * 127));
+    step(w, 400, [out, out]);
+    expect(state(w).mounted).toBe(0);
+  });
+
   it('does not work without a column', () => {
     const w = start(3);
     chain(w);

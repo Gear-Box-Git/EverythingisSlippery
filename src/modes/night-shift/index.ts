@@ -3,7 +3,7 @@ import { KINDS } from '../../sim/kinds';
 import { giveGrippySock, runawayPolisher } from '../../sim/hazards';
 import { len } from '../../sim/math';
 import { dropCarried, pickUp } from '../../sim/moves';
-import { BUTTER, DT, Surface, TICK_RATE } from '../../sim/tuning';
+import { BUTTER, DT, GRAB, Surface, TICK_RATE } from '../../sim/tuning';
 import { AIR, type Body, Pose, type World, addBody } from '../../sim/world';
 import type { GameMode, RoundResult } from '../mode';
 import { stepGuard } from './guard';
@@ -164,6 +164,20 @@ function findChain(w: World, s: NightState): void {
   }
   s.chain = now;
   s.links = links;
+}
+
+/**
+ * Arms under strain slowly give, up to a full arm's length. Otherwise a chain
+ * that joined hands too close together could never reach.
+ */
+function stretchArms(w: World, s: NightState): void {
+  w.players.forEach((p, i) => {
+    if (!s.chain[i]) return;
+    const b = w.bodies[p.body];
+    const held = w.bodies[p.gripping];
+    const longest = b.r + held.r + GRAB.reach;
+    if (len(b.x - held.x, b.y - held.y) > p.gripLength - 0.02) p.gripLength = Math.min(longest, p.gripLength + PULL.stretch * DT);
+  });
 }
 
 /** The thief at the end stretches out their free hand, and the duck gives way bit by bit. */
@@ -378,6 +392,7 @@ export const nightShift: GameMode = {
     listen(w, s);
     takeFromPlinth(w);
     findChain(w, s);
+    stretchArms(w, s);
     if (s.mounted) pullDuck(w, s);
     stepGuard(w);
     lasers(w, s);
