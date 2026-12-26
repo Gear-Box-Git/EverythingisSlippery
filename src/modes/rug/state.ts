@@ -28,11 +28,11 @@ export interface RugState {
   /** Who last pushed each player, and when. */
   shover: number[];
   shovedAt: number[];
+  /** 1 when whoever pushed them into the fountain was paid for it. */
+  credited: number[];
   /** Who has the rug to themselves, or -1, and for how many ticks. */
   alone: number;
   aloneTicks: number;
-  /** What happened this tick, three numbers each: cue, x, player. */
-  cues: number[];
   [key: string]: number | number[];
 }
 

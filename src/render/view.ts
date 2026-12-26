@@ -32,7 +32,8 @@ export class GameView {
   private readonly characters: Character[] = [];
   private readonly lines: SlideLine[] = [];
   private readonly forecasts: (Forecast | null)[] = [];
-  private readonly effects = new Effects();
+  /** Puffs and splashes, for a mode to add its own. */
+  readonly effects = new Effects();
   private readonly spills: SpillView;
   private before: Seen[] = [];
   private nextForecast = 0;
@@ -48,6 +49,11 @@ export class GameView {
     this.stage.scene.background = new THREE.Color(this.room.background);
     this.stage.scene.add(this.room.object, this.spills.object, this.effects.object);
     this.remember(w);
+  }
+
+  /** The model of a body, once it has been drawn, for a mode that dresses it up. */
+  modelOf(b: Body): THREE.Object3D | null {
+    return this.models[b.id] ?? null;
   }
 
   /** Call just before each tick, so that drawing can blend between ticks. */
