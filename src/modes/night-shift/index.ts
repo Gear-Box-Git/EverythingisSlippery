@@ -1,13 +1,14 @@
 import { BEAMS, type Beam, COLUMNS, DUCK_PLACES, HIGH_BEAM, WINDOW, museum } from '../../maps/museum';
 import { KINDS } from '../../sim/kinds';
+import { giveGrippySock, runawayPolisher } from '../../sim/hazards';
 import { len } from '../../sim/math';
 import { dropCarried, pickUp } from '../../sim/moves';
 import { BUTTER, DT, Surface, TICK_RATE } from '../../sim/tuning';
 import { AIR, type Body, Pose, type World, addBody } from '../../sim/world';
 import type { GameMode, RoundResult } from '../mode';
 import { stepGuard } from './guard';
-import { MUSEUM, Mood, type NightState, cue, guardOf, raiseAlarm, state, ticks } from './state';
-import { ALARM, CLANG_SPEED, EVENTS, LASER, POINTS, PULL, ROUND_SECONDS, SMASH, STARS } from './tuning';
+import { MUSEUM, Mood, type NightState, cue, guardOf, pick, raiseAlarm, state, ticks } from './state';
+import { ALARM, CLANG_SPEED, EVENTS, LASER, POINTS, PULL, ROUND_SECONDS, SMASH, starsFor } from './tuning';
 
 /** With four or five, someone is left over to keep the guard busy. */
 const linksFor = (players: number): 2 | 3 | 4 => (players <= 2 ? 2 : players <= 4 ? 3 : 4);
@@ -99,6 +100,17 @@ function setup(w: World, seed: number): void {
   };
   Object.assign(w.mode, s);
   mountDuck(w);
+}
+
+/** Reaching for a plinth means wanting what stands on it. */
+function takeFromPlinth(w: World): void {
+  w.players.forEach((p, i) => {
+    if (p.gripping < 0 || p.carrying >= 0 || w.bodies[p.gripping].kind !== 'plinth') return;
+    const item = w.bodies.find((b) => b.alive && b.heldBy < 0 && b.support === p.gripping && lootName(b));
+    if (!item) return;
+    p.gripping = -1;
+    pickUp(w, i, item);
+  });
 }
 
 /** Fixes the duck to its plinth. Only a chain gets it off. */
@@ -217,7 +229,7 @@ function passOut(w: World, s: NightState): void {
       s.duckWait = ticks(PULL.nextDuck);
     } else if (name === 'bust') s.busts++;
     else s.vases++;
-    s.stars = STARS.filter((n) => s.loot >= n && s.ducks > 0).length;
+    s.stars = starsFor(w.players.length).filter((n) => s.loot >= n && s.ducks > 0).length;
     cue(w, 'loot', b, by, POINTS[name]);
   }
 }
@@ -312,6 +324,25 @@ function happen(w: World, s: NightState): void {
     s.guardButter = BUTTER.trailMetres;
     cue(w, 'sandwich', g);
   }
+  if (s.t === ticks(EVENTS.sock) && s.ducks === 0 && !w.players.some((p) => p.grippy)) {
+    // A team that is behind finds the grippy sock. It goes to whoever has had the worst night.
+    const unlucky = s.caught.indexOf(Math.max(...s.caught));
+    giveGrippySock(w, unlucky);
+    cue(w, 'sock', w.bodies[w.players[unlucky].body], unlucky);
+  }
+  if (s.t === ticks(EVENTS.polisher)) {
+    // Straight across the hall, from either side, on a line that misses everything fixed.
+    const lines: number[] = [];
+    for (let y = 1.2; y < museum.depth - 1; y += 0.15) {
+      const clear = w.bodies.every((b) => !b.alive || b.mass > 0 || b.kind === 'wall' || Math.abs(b.y - y) > Math.max(b.hx, b.hy) + 0.5);
+      if (clear) lines.push(y);
+    }
+    const y = lines.length ? lines[pick(s, lines.length)] : museum.depth / 2;
+    const left = pick(s, 2) === 0;
+    const ends = [-1.2, museum.width + 1.2];
+    runawayPolisher(w, { x: ends[left ? 0 : 1], y }, { x: ends[left ? 1 : 0], y });
+    cue(w, 'polisher', { x: museum.width / 2, y });
+  }
   if (s.t === ticks(EVENTS.gates)) cue(w, 'gates', { x: museum.width / 2, y: museum.depth / 2 });
 }
 
@@ -341,14 +372,11 @@ export const nightShift: GameMode = {
   setup: (w, round) => setup(w, round.seed),
   step(w) {
     const s = state(w);
-    if (s.over) {
-      s.over++;
-      stepGuard(w);
-      return;
-    }
+    if (s.over) return;
     s.t++;
     for (let i = 0; i < s.zap.length; i++) if (s.zap[i] > 0) s.zap[i]--;
     listen(w, s);
+    takeFromPlinth(w);
     findChain(w, s);
     if (s.mounted) pullDuck(w, s);
     stepGuard(w);
@@ -364,6 +392,8 @@ export const nightShift: GameMode = {
     if (!s.over) return null;
     return { scores: w.players.map(() => s.loot), won: s.ducks > 0, headline: headline(s) };
   },
+  // The guard, the duck and the gates matter wherever the thieves are.
+  focus: () => ({ x0: 0, y0: 0, x1: museum.width, y1: museum.depth }),
   timeLeft: (w) => Math.max(0, ROUND_SECONDS - state(w).t / TICK_RATE),
   status(w, i) {
     const s = state(w);

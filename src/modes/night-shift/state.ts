@@ -9,7 +9,7 @@ export type Mood = (typeof Mood)[keyof typeof Mood];
 
 /** Night Shift's part of the world. It is world.mode itself, so it is copied and rewound with the rest. */
 export interface NightState {
-  /** Ticks since the round began, and since it ended (0 while it runs). */
+  /** Ticks since the round began, and 1 once it has ended. */
   t: number;
   over: number;
   random: number;
