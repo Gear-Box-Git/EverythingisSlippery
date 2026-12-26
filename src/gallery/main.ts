@@ -48,7 +48,7 @@ const tags: { at: THREE.Vector3; el: HTMLElement }[] = [];
 
 function put(kind: Kind, x: number, y: number, angle = 0, z = 0): { b: Body; model: THREE.Object3D } | null {
   const b = addBody(world, kind, x, y, { angle, z });
-  const model = modelFor(b);
+  const model = modelFor(b, theme ?? undefined);
   if (!model) return null;
   model.position.set(x, z, y);
   model.rotation.y = -angle;
@@ -232,7 +232,7 @@ function draw(dt: number, skip = false): void {
     o.model.rotation.y = -o.b.angle;
   }
   if (skip) return;
-  spills.update(world.floor);
+  spills.update(world.floor, time);
   stage.render();
   for (const t of tags) {
     const s = t.at.clone().project(camera);
