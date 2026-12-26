@@ -97,7 +97,7 @@ export function trolleyOf(w: World, player: number): Body | null {
 /** How many groceries a player has with them. */
 export function basketOf(w: World, player: number): number {
   const t = trolleyOf(w, player);
-  return t ? itemsIn(w, t.id) : 0;
+  return t ? itemsIn(w, t.id).length : 0;
 }
 
 const seconds = (d: Derby) => d.clock / TICK_RATE;

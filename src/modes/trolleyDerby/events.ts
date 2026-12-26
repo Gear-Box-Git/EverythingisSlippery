@@ -1,6 +1,6 @@
 import { SHOP } from '../../maps/supermarket';
 import type { Kind } from '../../sim/kinds';
-import { runawayPolisher } from '../../sim/hazards';
+import { giveGrippySock, runawayPolisher } from '../../sim/hazards';
 import { Surface, TICK_RATE } from '../../sim/tuning';
 import { AIR, type World, addBody } from '../../sim/world';
 import { News, derby, lastPlace, tell } from './rules';
@@ -79,7 +79,7 @@ function polisher(w: World): void {
 function sock(w: World): void {
   const who = lastPlace(w, TIMES.sockBehind);
   if (who < 0 || w.players.some((p) => p.grippy)) return;
-  w.players[who].grippy = 1;
+  giveGrippySock(w, who);
   derby(w).sockAt = Infinity;
   const b = w.bodies[w.players[who].body];
   cue(w, 'grippy', b.x, b.y, who);

@@ -93,7 +93,9 @@ export type GameEvent =
   | { type: 'throw'; player: number; item: number; notch: number }
   | { type: 'sock' | 'whiff' | 'pickup' | 'drop' | 'grip' | 'flop' | 'getup' | 'knock' | 'mount' | 'dismount' | 'stow' | 'lose' | 'climb' | 'spray' | 'brake'; player: number }
   | { type: 'spill'; x: number; y: number; surface: number; radius: number }
-  | { type: 'land'; body: number; speed: number };
+  | { type: 'land'; body: number; speed: number }
+  /** A mode's own moment, such as an order coming in. `player` is -1 when nobody in particular did it. */
+  | { type: 'cue'; cue: string; player: number; x: number; y: number; value: number };
 
 /**
  * The whole state of a round. It holds nothing but data and never touches the

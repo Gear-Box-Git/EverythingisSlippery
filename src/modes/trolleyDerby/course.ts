@@ -4,7 +4,7 @@ import { SHOP } from '../../maps/supermarket';
  * The race is a loop. Each lap goes through the gate, round the right-hand end,
  * back along either of the other aisles and round the left-hand end.
  */
-export const LAPS = 1;
+export const LAPS = 2;
 
 const FRONT = (SHOP.frontShelf + SHOP.depth) / 2;
 const MIDDLE = (SHOP.backShelf + SHOP.frontShelf) / 2;

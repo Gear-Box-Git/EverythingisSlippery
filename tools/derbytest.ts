@@ -47,6 +47,9 @@ export class Racer {
   pushes = 0;
   afoot = 0;
 
+  /** How many groceries this one refuses to go below. */
+  constructor(private readonly thrift: number) {}
+
   act(w: World, i: number): Input {
     const d = derby(w);
     const p = w.players[i];
@@ -89,7 +92,7 @@ export class Racer {
     this.wait = REACTION;
     const speed = Math.hypot(b.vx, b.vy);
     const right = speed > 2.2 && (b.vx * Math.cos(toward) + b.vy * Math.sin(toward)) / speed > 0.8;
-    const best = right ? null : this.choose(w, i, tx, ty, p.riding >= 0 && short <= 0 ? basketOf(w, i) - RULES.needItems > 0 : false, grab > 0 || p.riding < 0);
+    const best = right ? null : this.choose(w, i, tx, ty, p.riding >= 0 && short <= 0 ? basketOf(w, i) > this.thrift : false, grab > 0 || p.riding < 0);
     if (best) {
       this.plan = { aim: best.aim + bell() * AIM_ERROR * 1.6, notch: best.notch };
       return stick(this.plan.aim, Button.Shove);
@@ -129,6 +132,8 @@ const [crowd = 4, races = 4, first = 0, trace = 0] = process.argv.slice(2).map(N
 const count: Record<string, number> = {};
 const times: number[] = [];
 const kept: number[] = [];
+const THRIFT = [3, 3, 4, 6];
+const byThrift: Record<number, number[]> = { 3: [], 4: [], 6: [] };
 let ends = 0;
 let changes = 0;
 let throws = 0;
@@ -140,7 +145,7 @@ let ticks = 0;
 for (let g = first; g < first + races; g++) {
   seed = 101 + g * 977;
   const w = startMode(trolleyDerby, crowd, { round: 0, seed: g + 1, grippy: -1 });
-  const racers = w.players.map(() => new Racer());
+  const racers = w.players.map((_, i) => new Racer(THRIFT[(i + g) % THRIFT.length]));
   let leader = -1;
   while (!trolleyDerby.result(w)) {
     stepMode(trolleyDerby, w, racers.map((r, i) => r.act(w, i)));
@@ -168,6 +173,7 @@ for (let g = first; g < first + races; g++) {
     if (t) {
       times.push(t / 60);
       kept.push(d.kept[i]);
+      byThrift[THRIFT[(i + g) % THRIFT.length]].push(d.time[i] / 60);
     }
   });
   for (const r of racers) {
@@ -184,3 +190,4 @@ console.log(`${crowd} racing, ${races} races: ${times.length} of ${n} finished. 
 console.log(`  kept ${(kept.reduce((a, b) => a + b, 0) / kept.length).toFixed(1)} items. Per player: ${per(throws)} throws, ${per(pushes)} shoves. Lead changes ${(changes / races).toFixed(1)} a race.`);
 console.log(`  average speed ${(speedSum / ticks).toFixed(2)} m/s, still ${((still / ticks) * 100).toFixed(0)}%, on foot ${((afoot / ticks) * 100).toFixed(0)}%`);
 console.log(`  per race: ${Object.entries(count).filter(([k]) => k !== 'bump' && k !== 'land').map(([k, v]) => `${k} ${(v / races).toFixed(1)}`).join(', ')}`);
+for (const [k, v] of Object.entries(byThrift)) console.log(`  keeping ${k}: ${v.length} home, average time after bonus ${(v.reduce((a, b) => a + b, 0) / v.length).toFixed(0)} s`);
