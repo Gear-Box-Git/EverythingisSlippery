@@ -109,6 +109,25 @@ describe('trolleys', () => {
   });
 });
 
+it('any mashing of buttons near trolleys and chairs is safe', () => {
+  const { w } = openFloor();
+  for (let i = 1; i < 5; i++) addPlayer(w, 80 + i * 1.5, 11, 0);
+  for (let i = 0; i < 5; i++) {
+    addBody(w, 'trolley', 79 + i * 1.6, 9);
+    addBody(w, 'officeChair', 79 + i * 1.6, 12.4);
+    addBody(w, 'can', 79.7 + i * 1.6, 10);
+  }
+  let seed = 5;
+  const next = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  let inputs = w.players.map(() => press(0));
+  for (let t = 0; t < 60 * 120; t++) {
+    if (t % 15 === 0)
+      inputs = w.players.map(() => press(Math.floor(next() * 8), Math.round(next() * 254 - 127), Math.round(next() * 254 - 127)));
+    stepWorld(w, inputs);
+    if (!w.bodies.every((b) => Number.isFinite(b.x + b.y + b.z + b.vx + b.mass) && b.mass >= 0)) throw new Error(`broken at ${t}`);
+  }
+});
+
 describe('floor polisher', () => {
   it('cleans its path, knocks people over, and leaves', () => {
     const { w, p } = openFloor(Surface.Butter);
