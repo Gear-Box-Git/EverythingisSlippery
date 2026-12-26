@@ -12,7 +12,8 @@
     "playtest": "tsx tools/playtest.ts",
     "build:single": "npm run build && node tools/single-file.mjs",
     "build:server": "vite build --ssr server/node.ts --outDir dist-server",
-    "start": "node dist-server/node.js"
+    "start": "node dist-server/node.js",
+    "build:windows": "npm run build && node desktop/build.mjs"
   },
   "dependencies": {
     "@fontsource/bowlby-one": "^6.0.0",
@@ -24,6 +25,8 @@
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
     "@types/ws": "^8.18.2",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
