@@ -93,7 +93,8 @@ export const dinnerRush: GameMode = {
   timeLeft: (w) => rush(w).left / TICK_RATE,
   status(w, i) {
     const n = pileOf(w, i).length;
-    return `${rush(w).score[i]}${n ? ` · ${n} on the tray` : ''}`;
+    const { score } = rush(w);
+    return `${score[i]} ${score[i] === 1 ? 'point' : 'points'}${n ? `, ${n} on the tray` : ''}`;
   },
 };
 

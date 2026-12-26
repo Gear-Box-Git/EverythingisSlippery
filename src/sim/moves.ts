@@ -1,4 +1,5 @@
 import { applyImpulse, closestPoint, closing, contains, girth, invMass, isLoose } from './collide';
+import { CELL } from './floor';
 import { KINDS } from './kinds';
 import { TAU, atan2, clamp, cos, len, sin, wrapAngle } from './math';
 import { BUTTER, DT, FLOP, GRAB, GRIPPY, HONEY_FLING_SPEED, JET, PUSH, RIDE, SHOVE, SHUFFLE, Surface, TRAY } from './tuning';
@@ -609,11 +610,21 @@ export function updateSocks(w: World, index: number, moved: number): void {
   const b = bodyOf(w, p);
   if (p.riding >= 0) return;
   const under = surfaceUnder(w, b);
-  if (under === Surface.Butter) p.butter = BUTTER.trailMetres;
-  else if (under === Surface.Honey) {
+  if (under === Surface.Honey) {
     p.butter = 0;
     if (p.carrying >= 0 && len(b.vx, b.vy) > HONEY_FLING_SPEED) dropCarried(w, index);
-  } else if (under === Surface.Wax && p.butter > 0 && moved > 0) {
+    return;
+  }
+  if (under === Surface.Butter && moved > 0) {
+    // Look just ahead, or the trail under their own feet would top them up for ever.
+    const v = len(b.vx, b.vy);
+    const ahead = BUTTER.trailRadius + CELL;
+    if (v > 0 && w.floor.at(b.x + (b.vx / v) * ahead, b.y + (b.vy / v) * ahead) === Surface.Butter) {
+      p.butter = BUTTER.trailMetres;
+      return;
+    }
+  }
+  if ((under === Surface.Wax || under === Surface.Butter) && p.butter > 0 && moved > 0) {
     // The trail thins out as it runs dry.
     const left = p.butter / BUTTER.trailMetres;
     w.floor.paint(b.x, b.y, BUTTER.trailRadius * (0.55 + 0.45 * left), Surface.Butter, true);

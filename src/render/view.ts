@@ -26,7 +26,8 @@ export class GameView {
   private readonly characters: Character[] = [];
   private readonly lines: SlideLine[] = [];
   private readonly forecasts: (Forecast | null)[] = [];
-  private readonly effects = new Effects();
+  /** Modes may add their own puffs and sparkles. */
+  readonly effects = new Effects();
   private readonly spills: SpillView;
   private before: Seen[] = [];
   private nextForecast = 0;
@@ -90,7 +91,7 @@ export class GameView {
         const b = w.bodies[p.body];
         const dx = Math.cos(p.facing);
         const dy = Math.sin(p.facing);
-        this.effects.jet(b.x + dx * 0.65, b.z + 0.8, b.y + dy * 0.65, dx, dy, 0xffffff);
+        this.effects.foam(b.x + dx * 0.65, b.z + 0.8, b.y + dy * 0.65, dx, dy, 1 / 60);
       } else if (e.type === 'spill') this.effects.burst(e.x, 0.15, e.y, 22, 2.4, SPILL_COLOUR[e.surface], 0.09, 3);
     }
   }

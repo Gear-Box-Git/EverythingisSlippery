@@ -33,8 +33,12 @@ export function dishAtHand(w: World, index: number): number {
   const p = w.players[index];
   const b = w.bodies[p.body];
   if (!(p.buttons & Button.Grab) || p.pose !== Pose.Up || p.riding >= 0 || b.y - b.r > RUSH.hatchReach) return -1;
-  const slot = Math.floor((b.x - HATCH.x) / HATCH.slot + HATCH_DISHES.length / 2);
-  return HATCH_DISHES[slot] ?? -1;
+  if (b.x < HATCH.from || b.x > HATCH.to) return -1;
+  let slot = 0;
+  HATCH.dishes.forEach((x, s) => {
+    if (Math.abs(x - b.x) < Math.abs(HATCH.dishes[slot] - b.x)) slot = s;
+  });
+  return HATCH_DISHES[slot];
 }
 
 /** Holding on to the hatch piles up dishes, for as long as you dare. */
