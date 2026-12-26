@@ -122,7 +122,7 @@ export const SOCK = {
 
 export const BUTTER = {
   /** Metres of trail that a pair of buttered socks paints. */
-  trailMetres: 6,
+  trailMetres: 3.5,
   trailRadius: 0.2,
 };
 

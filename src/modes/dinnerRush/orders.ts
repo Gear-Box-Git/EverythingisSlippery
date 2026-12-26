@@ -114,8 +114,10 @@ export function tidyFood(w: World): void {
       if (b.support === FLOOR) {
         m.food[b.id] = Food.Litter;
         m.timer[b.id] = RUSH.litter;
-        w.floor.splat(b.x, b.y, RUSH.smear, Surface.Butter, b.id);
-        w.events.push({ type: 'spill', x: b.x, y: b.y, surface: Surface.Butter, radius: RUSH.smear });
+        if (b.kind === 'burger') {
+          w.floor.splat(b.x, b.y, RUSH.smear, Surface.Butter, b.id);
+          w.events.push({ type: 'spill', x: b.x, y: b.y, surface: Surface.Butter, radius: RUSH.smear });
+        }
         cue(w, 'smash', m.owner[b.id], b.x, b.y);
       }
     }

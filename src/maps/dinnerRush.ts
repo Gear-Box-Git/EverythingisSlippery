@@ -2,8 +2,11 @@ import { Surface } from '../sim/tuning';
 import { addBody } from '../sim/world';
 import type { GameMap } from './map';
 
-/** The middle of the kitchen hatch, on the back wall. Its dishes are where the room draws them. */
-export const HATCH = { x: 3.4, slot: 0.77 };
+/**
+ * The kitchen hatch on the back wall: how far along the wall it starts and ends,
+ * and where its dishes stand. They match what src/render/rooms/restaurant.ts draws.
+ */
+export const HATCH = { from: 1.7, to: 5.0, dishes: [2.14, 2.76, 3.38, 4.0] };
 
 /** The restaurant at opening time: the starter map with its floor still clean, apart from the sink and the honey corner. */
 export const dinnerRushMap: GameMap = {

@@ -15,7 +15,7 @@ export class SettingsPanel implements Panel {
     const slider = (key: 'master' | 'sound' | 'music', name: string) =>
       `<label class="line"><span>${name}</span><input type="range" min="0" max="10" step="1" value="${Math.round(settings[key] * 10)}" data-volume="${key}" /><output>${Math.round(settings[key] * 10)}</output></label>`;
     const toggle = (key: 'line' | 'names' | 'rumble', name: string, text: string) =>
-      `<div class="line"><span>${name}<small>${text}</small></span><button class="card switch" data-toggle="${key}" aria-pressed="${settings[key]}">${settings[key] ? 'On' : 'Off'}</button></div>`;
+      `<div class="line"><span>${name}<small>${text}</small></span><button class="card switch" data-sound="toggle" data-toggle="${key}" aria-pressed="${settings[key]}">${settings[key] ? 'On' : 'Off'}</button></div>`;
     this.el = make(
       'panel',
       `<div class="card settings" role="dialog" aria-label="Settings">
@@ -48,7 +48,7 @@ export class SettingsPanel implements Panel {
       if (!key) return;
       change({ [key]: Number(i.value) / 10 });
       i.nextElementSibling!.textContent = i.value;
-      if (key !== 'music') app.audio.ui('move');
+      if (key !== 'music') app.audio.ui('slider');
     });
     this.el.addEventListener('click', (e) => {
       const b = (e.target as Element).closest<HTMLElement>('button');

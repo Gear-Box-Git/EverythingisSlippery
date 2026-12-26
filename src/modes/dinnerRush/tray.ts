@@ -1,9 +1,9 @@
 import { HATCH } from '../../maps/dinnerRush';
 import { clamp, len } from '../../sim/math';
-import { gripPoint, pileOf, stackOn, unstack } from '../../sim/moves';
+import { pileOf, stackOn, unstack } from '../../sim/moves';
 import { settleMass } from '../../sim/ride';
 import { DT } from '../../sim/tuning';
-import { AIR, type Body, Pose, type World, addBody } from '../../sim/world';
+import { AIR, type Body, Button, Pose, type World, addBody } from '../../sim/world';
 import { Food, rush } from './state';
 import { type Dish, HATCH_DISHES, LEAN, MENU, RUSH } from './tuning';
 
@@ -25,13 +25,20 @@ function fresh(w: World, kind: Dish | 'tray', x: number, y: number): Body {
   return b;
 }
 
-/** Which dish someone hanging on to the hatch would get, as a place in MENU, or -1. */
+/**
+ * Which dish someone holding grab at the hatch would get, as a place in MENU,
+ * or -1. An arm's length away is near enough, so that a crowd can't lock it.
+ */
 export function dishAtHand(w: World, index: number): number {
   const p = w.players[index];
-  // The back wall is the first thing in every map.
-  if (p.gripping !== 0 || p.pose !== Pose.Up) return -1;
-  const slot = Math.floor((gripPoint(w, p).x - HATCH.x) / HATCH.slot + HATCH_DISHES.length / 2);
-  return HATCH_DISHES[slot] ?? -1;
+  const b = w.bodies[p.body];
+  if (!(p.buttons & Button.Grab) || p.pose !== Pose.Up || p.riding >= 0 || b.y - b.r > RUSH.hatchReach) return -1;
+  if (b.x < HATCH.from || b.x > HATCH.to) return -1;
+  let slot = 0;
+  HATCH.dishes.forEach((x, s) => {
+    if (Math.abs(x - b.x) < Math.abs(HATCH.dishes[slot] - b.x)) slot = s;
+  });
+  return HATCH_DISHES[slot];
 }
 
 /** Holding on to the hatch piles up dishes, for as long as you dare. */
