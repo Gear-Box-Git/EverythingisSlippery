@@ -77,7 +77,7 @@ const kinds = {
   freezer: { hx: 1.1, hy: 0.5, h: 0.85, mass: 0 },
   checkout: { hx: 1.1, hy: 0.4, h: 0.9, mass: 0 },
   crate: { hx: 0.35, hy: 0.25, h: 0.35, mass: 12 },
-  can: { r: 0.09, h: 0.2, mass: 4 },
+  can: { r: 0.09, h: 0.2, mass: 4, platformGrip: 0.3 },
   cereal: { hx: 0.12, hy: 0.06, h: 0.32, mass: 3 },
   milk: { hx: 0.08, hy: 0.08, h: 0.3, mass: 5 },
   melon: { r: 0.17, h: 0.3, mass: 9 },
