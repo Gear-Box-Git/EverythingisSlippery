@@ -62,9 +62,21 @@ export const GRAB = {
   pullIn: 1.2,
 };
 
+export const TRAY = {
+  /** Height of a tray above its player's feet, and how far it is held out from them. */
+  height: 1.2,
+  reach: 0.22,
+  /** Height that each thing adds to a pile. */
+  step: 0.17,
+  /** Extra speed of each thing above the last, when a whole pile goes flying. */
+  scatter: 0.3,
+};
+
 export const FLOP = {
   frictionScale: 0.5,
   lunge: 1.0,
+  /** Someone who can't stand up under a table wriggles out at this speed. */
+  crawlSpeed: 0.7,
   height: 0.45,
   minTicks: 24,
   getUpTicks: 60,
@@ -74,6 +86,34 @@ export const FLOP = {
   /** No second knock-down for this long after getting up. */
   safeTicks: 60,
 };
+
+export const RIDE = {
+  reach: 0.6,
+  /** A rider can only scoot and lean: these scale the shuffle. */
+  scoot: 0.35,
+  scootSpeed: 0.4,
+  lean: 0.85,
+  /** A bump harder than this throws the rider out. */
+  throwOutSpeed: 4.6,
+  /** A bump harder than this bounces one thing out of the basket. */
+  loseItemSpeed: 3.2,
+  /** How quickly wheels swing round to face the way they roll. */
+  swing: 7,
+};
+
+/** Walking a trolley by its handle: these scale the shuffle. Slow, but you choose your line. */
+export const PUSH = { accel: 1.5, topSpeed: 1.55, bend: 2 };
+
+export const JET = { reach: 2.8, cone: 0.88, blow: 300 };
+
+export const GRIPPY = {
+  /** Ticks of holding grab on nothing before the sock bites. */
+  delay: 7,
+  brake: 26,
+};
+
+/** How fast you haul yourself back on to a rug by its fringe. */
+export const CLIMB_SPEED = 0.7;
 
 export const SOCK = {
   /** Extra friction for each bare foot. */

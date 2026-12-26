@@ -53,6 +53,11 @@ export interface GameMode {
   result(w: World): RoundResult | null;
   /** Seconds left for the clock at the top, or null for no clock. */
   timeLeft(w: World): number | null;
+  /**
+   * What the camera keeps in the picture, in rooms bigger than one screen. Leave it out to
+   * follow every living player.
+   */
+  focus?(w: World): { x0: number; y0: number; x1: number; y1: number };
   /** A player's card during the round, in a few words, such as "3 plates" or "On the rug". */
   status(w: World, player: number): string;
 }
