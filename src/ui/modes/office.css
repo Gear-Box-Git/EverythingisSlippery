@@ -1,0 +1,115 @@
+.lesson {
+  position: absolute;
+  top: clamp(8px, 1.6vw, 20px);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: min(620px, calc(100vw - 24px));
+  background: #fff;
+  color: var(--ink);
+  border: 4px solid var(--ink);
+  border-bottom-width: 9px;
+  border-radius: 15px;
+  padding: 8px 18px 10px;
+  text-align: center;
+  text-wrap: balance;
+}
+.lesson[hidden] {
+  display: none;
+}
+.lesson.passed {
+  background: var(--yellow);
+}
+.lesson .big {
+  font-size: clamp(20px, 2.4vw, 30px);
+}
+.lesson p {
+  margin: 4px 0 0;
+  font-size: clamp(14px, 1.3vw, 17px);
+}
+.lesson .hint {
+  font-weight: 800;
+  color: #b80d42;
+}
+.lesson small {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+}
+.lesson kbd {
+  font: 800 0.88em/1 Figtree, system-ui, sans-serif;
+  background: var(--yellow);
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+.lesson .pips {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.lesson .pips i {
+  width: 18px;
+  height: 8px;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+}
+.lesson .pips .on {
+  background: var(--ink);
+}
+.lesson .who {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.lesson .who i,
+.lesson .floors span i {
+  width: 20px;
+  height: 20px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  opacity: 0.35;
+}
+.lesson .who .done,
+.lesson .floors span i {
+  opacity: 1;
+}
+.lesson .floors {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.25;
+  text-align: left;
+}
+.lesson .floors div {
+  border-top: 7px solid var(--f);
+  padding-top: 4px;
+}
+.lesson .floors .been {
+  opacity: 0.5;
+}
+.lesson .floors b {
+  display: block;
+  font: 400 15px/1.2 'Bowlby One', Impact, sans-serif;
+}
+.lesson .floors span {
+  display: flex;
+  gap: 3px;
+  min-height: 16px;
+  margin-top: 3px;
+}
+.lesson .floors span i {
+  width: 14px;
+  height: 14px;
+  border-width: 2px;
+}
+@media (max-width: 620px) {
+  .lesson .floors {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
