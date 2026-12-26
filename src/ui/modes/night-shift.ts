@@ -7,22 +7,13 @@ import { type NightState, Mood, state, ticks } from '../../modes/night-shift/sta
 import { ALARM, GUARD, PULL } from '../../modes/night-shift/tuning';
 import { Character } from '../../render/character';
 import { Effects } from '../../render/effects';
-import type { Look } from '../../render/looks';
+import { LOOKS } from '../../render/looks';
 import { canvasTexture, gloss, mesh, metal } from '../../render/materials';
 import { type Body, type Player, Pose, type World } from '../../sim/world';
 
 const PINK = 0xff3d78;
 const TEAL = 0x2fe0cf;
-const GUARD_LOOK: Look = {
-  name: 'Guard',
-  colour: '#2b7ff0',
-  skin: 0x2b7ff0,
-  trousers: 0x1c2f8f,
-  hands: 0x2b7ff0,
-  sock: 0xff7a2e,
-  hat: 'none',
-  neck: 'tie',
-};
+const GUARD_LOOK = LOOKS.find((l) => l.name === 'Blue')!;
 
 /** Light that adds to whatever is behind it. */
 const glow = (color: number, opacity = 1) =>
@@ -445,13 +436,12 @@ function show({ view, root, controls }: ShowContext): ModeShow {
           lasers.hit(e.x, e.y);
           burst(0.85, 12, 2.4, PINK);
         } else if (e.cue === 'ns-link') burst(0.7, 6, 1.2, TEAL);
-        else if (e.cue === 'ns-loose') burst(1.2, 26, 2.8, 0xffd21f, 0.08);
+        else if (e.cue === 'ns-loose' || e.cue === 'ns-duck') effects.pickup(e.x, 1.2, e.y);
         else if (e.cue === 'ns-snap') burst(0.8, 14, 2.6, 0xffffff);
-        else if (e.cue === 'ns-duck') burst(1.1, 18, 1.8, 0xffe88a);
-        else if (e.cue === 'ns-smash') burst(0.3, 24, 3, 0xffffff, 0.09);
-        else if (e.cue === 'ns-caught' || e.cue === 'ns-guard-down') burst(0.8, 12, 2.4, 0xffd21f);
+        else if (e.cue === 'ns-smash') effects.crumbs(e.x, 0.3, e.y, 26, 0xf4f0ff);
+        else if (e.cue === 'ns-caught' || e.cue === 'ns-guard-down') effects.impact(e.x, 0.8, e.y);
         else if (e.cue === 'ns-loot') {
-          burst(0.9, 30, 3, 0xffd21f, 0.09);
+          effects.confetti(e.x, 0.9, e.y, 50);
           const what = e.value === 500 ? 'The golden duck is out' : e.value === 200 ? 'A bust is out' : 'A vase is out';
           cards.tell(`${what}! +${e.value}`);
         } else if (e.cue === 'ns-sock') cards.tell('Bad night? One of you found the grippy sock');
@@ -465,6 +455,11 @@ function show({ view, root, controls }: ShowContext): ModeShow {
       const g = w.bodies[s.guard];
       guard.draw(w, s, g, seen(g), dt, time);
       chain.draw(w, s, seen, time);
+      const duck = w.bodies[s.duck];
+      if (duck.alive) {
+        const d = seen(duck);
+        effects.sparkle(d.x, d.z + 0.3, d.y, 0.4, dt);
+      }
       effects.update(dt);
       siren.intensity = s.lockdown ? 26 + 22 * Math.sin(time * 7) : 0;
       cards.draw(w, s, dt, time);
