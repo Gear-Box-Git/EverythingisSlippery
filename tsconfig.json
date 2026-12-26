@@ -13,5 +13,5 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["src", "server", "tests", "tools", "vite.config.ts"]
+  "include": ["src", "server", "desktop", "tests", "tools", "vite.config.ts"]
 }

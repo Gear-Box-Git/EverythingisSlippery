@@ -54,6 +54,14 @@ their speed, shoves, throws, spills, landings, knock-downs). Read it after each 
 as `GameView.react` does. For sounds that last, such as a slide, read a player's body
 speed and `surfaceUnder`.
 
+## The Windows app
+
+`npm run build:windows` makes a single exe and a zip in `release/`, on Linux, macOS or Windows.
+Neither needs the internet or anything installed. `desktop/` holds what the app adds: a window,
+and the game server from `server/` on port 8787. When someone types the code of a room that isn't
+on their computer, the app asks the home network who has it (UDP port 8788) and passes the
+connection on, so nobody has to type an address.
+
 ## Online play
 
 The game never needs the internet. One computer hosts, and others on the same home
