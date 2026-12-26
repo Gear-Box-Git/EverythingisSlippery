@@ -1,494 +1,547 @@
 import * as THREE from 'three';
-import { gripPoint } from '../sim/moves';
-import { type Body, type Player, Pose, type World } from '../sim/world';
-import type { Look, Outfit } from './looks';
-import { canvasTexture, gloss, mesh } from './materials';
+import { KINDS } from '../sim/kinds';
+import { gripPoint, notchOf } from '../sim/moves';
+import { FLOP, Surface } from '../sim/tuning';
+import { AIR, type Body, FLOOR, type Player, Pose, type World } from '../sim/world';
+import { SOCK_STOPS, bareFoot, grippyBands, grippyFoot, hand, sockBands, sockFoot } from './character/body';
+import { Face, MOODS, starRing } from './character/face';
+import { type Band, Limbs, Springy } from './character/limb';
+import { CENTRE, HIP, SHOULDER, WAIST, beanShape, girth, onBody } from './character/shape';
+import * as pose from './character/stance';
+import { type Clothes, dress } from './character/wardrobe';
+import { type Look, type Outfit, outfitOf } from './looks';
+import { compact, gloss, group, mesh, moving } from './materials';
 
 /**
  * A bean in socks. The simulation only knows a sliding disc; everything
- * floppy here (lean, flailing hands, feet that lag behind) is worked out from
- * how that disc moves, and never feeds back into it.
+ * floppy here (lean, flailing hands, a face full of regret) is worked out
+ * from how that disc moves, and never feeds back into it.
+ *
+ * In a game call `update` every frame. Menus and results have no simulation:
+ * put `object` where you want it and call `show`.
  */
+
+/** What a character can do by itself in a menu. `object` faces +z. */
+export type ShowPose = 'idle' | 'cheer' | 'sad' | 'wave' | 'dance' | 'shrug' | 'dizzy' | 'ride' | 'skid' | 'shuffle' | 'flop' | 'charge';
 
 const V = THREE.Vector3;
 const UP = new V(0, 1, 0);
+const { clamp } = THREE.MathUtils;
 
-/** A bendy arm or leg between two points in the room. */
-class Limb {
-  readonly mesh: THREE.Mesh;
-  private static readonly RINGS = 11;
-  private static readonly SIDES = 10;
-  private readonly position: THREE.BufferAttribute;
-  private readonly normal: THREE.BufferAttribute;
-
-  constructor(
-    material: THREE.Material,
-    private readonly thick: number,
-    private readonly thin: number,
-  ) {
-    const { RINGS, SIDES } = Limb;
-    const g = new THREE.BufferGeometry();
-    const count = RINGS * (SIDES + 1);
-    this.position = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
-    this.normal = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
-    const uv = new Float32Array(count * 2);
-    const index: number[] = [];
-    for (let r = 0; r < RINGS; r++)
-      for (let s = 0; s <= SIDES; s++) {
-        const i = r * (SIDES + 1) + s;
-        uv[i * 2] = s / SIDES;
-        uv[i * 2 + 1] = r / (RINGS - 1);
-        if (r < RINGS - 1 && s < SIDES) index.push(i, i + 1, i + SIDES + 1, i + 1, i + SIDES + 2, i + SIDES + 1);
-      }
-    g.setAttribute('position', this.position);
-    g.setAttribute('normal', this.normal);
-    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    g.setIndex(index);
-    this.mesh = new THREE.Mesh(g, material);
-    this.mesh.castShadow = true;
-    this.mesh.frustumCulled = false;
-  }
-
-  private static readonly p = new V();
-  private static readonly t = new V();
-  private static readonly u = new V();
-  private static readonly v = new V();
-
-  set(a: THREE.Vector3, bend: THREE.Vector3, b: THREE.Vector3): void {
-    const { RINGS, SIDES, p, t, u, v } = Limb;
-    for (let r = 0; r < RINGS; r++) {
-      const k = r / (RINGS - 1);
-      const q = 1 - k;
-      p.set(0, 0, 0).addScaledVector(a, q * q).addScaledVector(bend, 2 * q * k).addScaledVector(b, k * k);
-      t.set(0, 0, 0).addScaledVector(a, -q).addScaledVector(bend, q - k).addScaledVector(b, k).normalize();
-      u.crossVectors(t, Math.abs(t.y) > 0.9 ? V_X : UP).normalize();
-      v.crossVectors(t, u);
-      const radius = this.thick * q + this.thin * k;
-      for (let s = 0; s <= SIDES; s++) {
-        const c = Math.cos((s / SIDES) * Math.PI * 2);
-        const d = Math.sin((s / SIDES) * Math.PI * 2);
-        const i = r * (SIDES + 1) + s;
-        const nx = u.x * c + v.x * d;
-        const ny = u.y * c + v.y * d;
-        const nz = u.z * c + v.z * d;
-        this.normal.setXYZ(i, nx, ny, nz);
-        this.position.setXYZ(i, p.x + nx * radius, p.y + ny * radius, p.z + nz * radius);
-      }
-    }
-    this.position.needsUpdate = this.normal.needsUpdate = true;
-  }
-}
-const V_X = new V(1, 0, 0);
-
-/** A point on a spring. This is where all the wobble comes from. */
-class Springy {
-  readonly at = new V();
-  private readonly speed = new V();
-  private fresh = true;
-  constructor(
-    private readonly stiffness: number,
-    private readonly damping: number,
-  ) {}
-  follow(goal: THREE.Vector3, dt: number, stiffness = this.stiffness, damping = this.damping): void {
-    if (this.fresh || this.at.distanceToSquared(goal) > 9) {
-      this.at.copy(goal);
-      this.speed.set(0, 0, 0);
-      this.fresh = false;
-      return;
-    }
-    // Small steps keep a stiff spring steady at a low frame rate.
-    const steps = Math.ceil(dt / 0.008);
-    const h = dt / steps;
-    for (let i = 0; i < steps; i++) {
-      this.speed.x += ((goal.x - this.at.x) * stiffness - this.speed.x * damping) * h;
-      this.speed.y += ((goal.y - this.at.y) * stiffness - this.speed.y * damping) * h;
-      this.speed.z += ((goal.z - this.at.z) * stiffness - this.speed.z * damping) * h;
-      this.at.addScaledVector(this.speed, h);
-    }
-  }
-  kick(x: number, y: number, z: number): void {
-    this.speed.add(new V(x, y, z));
-  }
-}
-
-const BODY_R = 0.36;
-const HIP_Y = 0.42;
-
-/** Half the outline of the bean, from the bottom up. */
-function beanOutline(from: number, to: number, grow = 0): THREE.Vector2[] {
-  const points: THREE.Vector2[] = [];
-  const low = 0.34;
-  const high = 0.78;
-  for (let i = 0; i <= 40; i++) {
-    const a = -Math.PI / 2 + (i / 40) * Math.PI;
-    const y = (a < 0 ? low : high) + Math.sin(a) * BODY_R * (a < 0 ? 0.92 : 1.06);
-    if (y < from || y > to) continue;
-    const r = Math.cos(a) * BODY_R * (1 - 0.07 * (y / 1.1));
-    points.push(new THREE.Vector2(Math.max(0, r) + (r > 0.001 ? grow : 0), y));
-  }
-  return points;
-}
+let limbShine: THREE.MeshPhysicalMaterial | null = null;
+/** Arms and legs carry their colours in their rings, so everyone shares this. */
+const limbMaterial = () =>
+  (limbShine ??= new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.2 }));
 
 export class Character {
   readonly object = new THREE.Group();
-  private readonly body = new THREE.Group();
-  private readonly arms: Limb[];
-  private readonly legs: Limb[];
+  /** Stands under the character and turns with it. Everything else is inside. */
+  private readonly frame = group();
+  private readonly body = group();
+  private readonly face: Face;
+  private readonly tie: THREE.Object3D | null;
+  private readonly stars = starRing();
+  private readonly arms: Limbs;
+  private readonly legs: Limbs;
   private readonly hands: THREE.Object3D[];
-  private readonly feet: THREE.Object3D[];
-  private readonly bareFeet: THREE.Object3D[];
-  private readonly socked: THREE.Material;
-  private readonly bare: THREE.Material;
-  private readonly handAt = [new Springy(190, 13), new Springy(190, 13)];
-  private readonly footAt = [new Springy(420, 30), new Springy(420, 30)];
-  private readonly lean = new Springy(130, 9);
-  private readonly pupils: THREE.Object3D[] = [];
-  private readonly brows: THREE.Object3D[] = [];
-  private readonly mouth: THREE.Group;
+  /** Per foot: in a sock, bare, in the grippy sock. */
+  private readonly feet: THREE.Object3D[][];
+  private readonly legStyles: (readonly Band[])[];
+  private readonly wearing = [0, 0];
+  private readonly s = new pose.Stance();
+
+  // Springs, and the values that follow the stance.
+  private readonly handAt = [new Springy(), new Springy()];
+  private readonly footAt = [new Springy(), new Springy()];
+  private readonly lean = new Springy();
+  private readonly swing = new Springy();
   private pitch = 0;
+  private roll = 0;
+  private yaw = 0;
+  private lift = 0;
+  private stretch = 0;
+  private headYaw = 0;
+  private headPitch = 0;
+  private handSize = 1;
+  private readonly toes = [0, 0];
   private squash = 0;
   private squashSpeed = 0;
   private lunge = 0;
-  private stride = 0;
-  private blink = 1 + Math.random() * 3;
+  private throwing = false;
+
+  // What happened lately.
   private readonly lastV = new V();
-  private readonly push = new V();
+  private readonly accel = { x: 0, z: 0 };
+  private readonly to = { x: 0, z: 1 };
+  private readonly gaze = { x: 0, z: 0 };
+  private readonly gazeGoal = { x: 0, z: 0 };
+  private nextGaze = 1;
+  private stride = 0;
+  private scrabble = 0;
+  private lastFacing = 0;
+  private lastNotch = 0;
+  private lastSocks = 2;
+  private carried = false;
+  private lastPose: Pose = Pose.Up;
+  private way = 1;
+  private wasTumbling = false;
+  private readonly chainHand = [1, 0];
+  private grippy = false;
+  private seed: number;
+
+  /** Sitting in a trolley. While this is on, `update` draws the ride: give it the height of the seat as `y`. */
+  riding = false;
 
   constructor(
     readonly look: Look,
-    readonly outfit: Outfit = 'waiter',
+    outfit: Outfit = 'waiter',
   ) {
+    this.outfit = outfitOf(look, outfit);
+    this.seed = 1 + (look.skin % 9973);
+    const clothes: Clothes = dress(look, this.outfit);
     const skin = gloss(look.skin, 0.3, 0.7);
-    this.socked = new THREE.MeshPhysicalMaterial({ map: legTexture(look), roughness: 0.45, clearcoat: 0.3 });
-    this.bare = skin;
 
-    const mid = 0.5;
-    this.body.add(
-      mesh(new THREE.LatheGeometry(beanOutline(mid - 0.05, 2), 40), skin),
-      mesh(new THREE.LatheGeometry(beanOutline(-1, mid + 0.03, 0.006), 40), gloss(look.trousers, 0.4, 0.5)),
-    );
-    this.mouth = this.addFace();
-    this.addHat();
-    this.addNeck();
+    this.face = new Face(look, clothes.hat, () => this.random());
+    this.body.add(mesh(beanShape(), skin, 0, -CENTRE, 0), clothes.body);
+    this.tie = clothes.tie && moving(compact(group(clothes.tie)), 'tie');
+    if (this.tie) this.body.add(onBody(this.tie, 0, WAIST + 0.01, 0.03));
+    this.body.add(moving(this.face.object, 'face'));
+    compact(this.body);
 
-    this.arms = [0, 1].map(() => new Limb(skin, 0.075, 0.062));
-    this.legs = [0, 1].map(() => new Limb(this.socked, 0.088, 0.07));
-    const palm = gloss(look.hands, 0.3, 0.7);
-    this.hands = [0, 1].map(() => mesh(new THREE.SphereGeometry(0.105, 20, 14), palm));
-    this.feet = [0, 1].map(() => footModel(gloss(0xffffff, 0.6, 0.2), gloss(look.sock, 0.6, 0.2)));
-    this.bareFeet = [0, 1].map(() => footModel(skin, skin));
-    this.object.add(
-      this.body,
-      ...[...this.arms, ...this.legs].map((l) => l.mesh),
-      ...this.hands,
-      ...this.feet,
-      ...this.bareFeet,
-    );
-  }
-
-  private addFace(): THREE.Group {
-    const white = gloss(0xffffff, 0.12, 1);
-    const black = gloss(0x120d18, 0.08, 1);
-    for (const side of [-1, 1]) {
-      const eye = new THREE.Group();
-      eye.add(mesh(new THREE.SphereGeometry(0.118, 24, 18), white));
-      const pupil = new THREE.Group();
-      const dot = mesh(new THREE.SphereGeometry(0.058, 18, 14), black, 0, 0, 0.083, false);
-      dot.scale.z = 0.65;
-      pupil.add(dot, mesh(new THREE.SphereGeometry(0.018, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0.02, 0.027, 0.119, false));
-      eye.add(pupil);
-      eye.position.set(side * 0.135, 0.86, 0.275);
-      eye.rotation.y = side * 0.16;
-      this.pupils.push(pupil);
-      const brow = mesh(new THREE.CapsuleGeometry(0.02, 0.125, 4, 8), black, side * 0.15, 1.01, 0.31, false);
-      this.brows.push(brow);
-      this.body.add(eye, brow);
+    const sleeveStops = clothes.sleeve.map((b) => b.to);
+    this.arms = new Limbs(limbMaterial(), 0.076, 0.066, sleeveStops);
+    this.legs = new Limbs(limbMaterial(), 0.09, 0.076, SOCK_STOPS);
+    this.legStyles = [sockBands(look), [{ to: 1, colour: look.skin }], grippyBands];
+    this.hands = [0, 1].map(() => hand(clothes.hands, clothes.cuff));
+    this.feet = [0, 1].map(() => [sockFoot(look), bareFoot(look), grippyFoot()]);
+    for (let i = 0; i < 2; i++) {
+      this.arms.paint(i, clothes.sleeve);
+      this.legs.paint(i, this.legStyles[0]);
+      this.feet[i].forEach((f, k) => (f.visible = k === 0));
     }
-    const mouth = new THREE.Group();
-    const hole = mesh(new THREE.SphereGeometry(0.095, 24, 16), gloss(0x5c0d1c, 0.4), 0, 0, 0, false);
-    hole.scale.z = 0.45;
-    const tongue = mesh(new THREE.SphereGeometry(0.055, 16, 12), gloss(0xff7d8a, 0.35), 0, -0.04, 0.026, false);
-    tongue.scale.set(1.05, 0.6, 0.5);
-    mouth.add(hole, tongue);
-    mouth.position.set(0, 0.675, 0.335);
-    this.body.add(mouth);
-    return mouth;
+    this.stars.visible = false;
+    this.frame.add(this.body, this.arms.mesh, this.legs.mesh, ...this.hands, ...this.feet.flat(), this.stars);
+    this.object.add(this.frame);
   }
 
-  private addHat(): void {
-    const top = new THREE.Group();
-    top.position.set(0, 1.13, 0);
-    const black = gloss(0x17121f, 0.3, 0.6);
-    if (this.look.hat === 'tuft') {
-      for (let i = 0; i < 7; i++) {
-        const a = (i / 6 - 0.5) * 2.1;
-        const spike = mesh(new THREE.ConeGeometry(0.034, 0.2, 8), black, Math.sin(a) * 0.09, 0.06, -0.02 + (i % 2) * 0.04);
-        spike.rotation.set((i % 2 ? 1 : -1) * 0.25, 0, -a * 0.75);
-        top.add(spike);
-      }
-    } else if (this.look.hat === 'flower') {
-      const petal = gloss(0xffffff, 0.4);
-      const flower = new THREE.Group();
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2;
-        const p = mesh(new THREE.SphereGeometry(0.05, 12, 10), petal, Math.cos(a) * 0.057, Math.sin(a) * 0.057, 0);
-        p.scale.z = 0.6;
-        flower.add(p);
-      }
-      flower.add(mesh(new THREE.SphereGeometry(0.036, 12, 10), gloss(0xffb71c), 0, 0, 0.025));
-      flower.position.set(0.17, -0.05, 0.17);
-      flower.rotation.set(-0.7, 0.55, 0);
-      top.add(flower);
-    } else if (this.look.hat === 'chef') {
-      const cotton = gloss(0xffffff, 0.75, 0.1);
-      top.add(mesh(new THREE.CylinderGeometry(0.2, 0.215, 0.16, 28), cotton, 0, 0.02, 0));
-      for (let i = 0; i < 7; i++) {
-        const a = (i / 7) * Math.PI * 2;
-        top.add(mesh(new THREE.SphereGeometry(0.12, 16, 12), cotton, Math.cos(a) * 0.135, 0.17 + (i % 2) * 0.02, Math.sin(a) * 0.135));
-      }
-      top.add(mesh(new THREE.SphereGeometry(0.15, 18, 12), cotton, 0, 0.23, 0));
-    }
-    this.body.add(top);
-  }
-
-  private addNeck(): void {
-    const { neck } = this.look;
-    const blue = gloss(neck === 'scarf' ? 0xe3203a : 0x2f4fe6, 0.35);
-    const g = new THREE.Group();
-    if (neck === 'bow') {
-      for (const side of [-1, 1]) {
-        const wing = mesh(new THREE.SphereGeometry(0.065, 16, 12), blue, side * 0.062, 0, 0);
-        wing.scale.set(1.05, 0.8, 0.6);
-        g.add(wing);
-      }
-      g.add(mesh(new THREE.SphereGeometry(0.034, 12, 10), blue, 0, 0, 0.025));
-      g.position.set(0, 0.505, 0.355);
-    } else if (neck === 'tie') {
-      const blade = mesh(new THREE.SphereGeometry(0.06, 14, 12), blue, 0, -0.11, 0);
-      blade.scale.set(0.75, 1.75, 0.35);
-      g.add(mesh(new THREE.SphereGeometry(0.036, 12, 10), blue), blade);
-      g.position.set(0, 0.53, 0.36);
-      g.rotation.x = 0.12;
-    } else {
-      const scarf = mesh(new THREE.TorusGeometry(0.355, 0.035, 10, 40), blue);
-      scarf.rotation.x = Math.PI / 2;
-      g.add(scarf, mesh(new THREE.SphereGeometry(0.05, 12, 10), blue, 0, -0.02, 0.38));
-      g.position.y = 0.5;
-    }
-    this.body.add(g);
-  }
+  readonly outfit: Outfit;
 
   /** Shakes the whole bean, for bumps and shoves. */
   jolt(strength: number): void {
     this.squashSpeed -= Math.min(9, strength * 2.2);
-    for (const h of this.handAt) h.kick((Math.random() - 0.5) * strength * 3, strength * 1.4, (Math.random() - 0.5) * strength * 3);
+    for (const h of this.handAt) h.kick((this.random() - 0.5) * strength * 3, strength * 1.4, (this.random() - 0.5) * strength * 3);
   }
 
-  /** Arms shoot out, for a shove or a throw. */
+  /** Arms shoot out for a shove. If they had something in their hands, it is a throw. */
   thrust(): void {
     this.lunge = 1;
+    this.throwing = this.carried;
   }
 
-  private static readonly tmp = new V();
-  private static readonly goal = new V();
-  private static readonly root = new V();
-  private static readonly bend = new V();
+  /** The one sock that grips. It goes on foot 1, over whatever is there. */
+  setGrippySock(on: boolean): void {
+    this.grippy = on;
+  }
+
+  /** Frees the models. Call it when a menu throws a character away. */
+  dispose(): void {
+    this.object.removeFromParent();
+    this.object.traverse((o) => o instanceof THREE.Mesh && (o.geometry as THREE.BufferGeometry).dispose());
+  }
+
+  /** Small repeatable dice, so that a scene looks the same each time. */
+  private random(): number {
+    this.seed = (Math.imul(this.seed, 48271) >>> 0) % 2147483647 || 1;
+    return this.seed / 2147483647;
+  }
+
+  // --- In a menu ---------------------------------------------------------------
+
+  show(what: ShowPose, dt: number, time: number): void {
+    const { s, look, to } = this;
+    this.frame.position.set(0, 0, 0);
+    this.frame.rotation.y = 0;
+    const seed = (look.skin % 100) * 0.13;
+    this.accel.x = this.accel.z = 0;
+    to.x = 0;
+    to.z = 1;
+    s.reset(look.rest);
+    this.lookAbout(dt);
+    pose.idle(s, time, look.energy, this.gaze, seed);
+    if (what === 'cheer') pose.cheer(s, time, seed);
+    else if (what === 'sad') pose.sad(s, time);
+    else if (what === 'wave') pose.wave(s, time);
+    else if (what === 'dance') pose.dance(s, time, seed);
+    else if (what === 'shrug') pose.shrug(s, time);
+    else if (what === 'dizzy') pose.sit(s, time);
+    else if (what === 'ride') pose.ride(s, time, 3, this.accel);
+    else if (what === 'skid') pose.skid(s, 1, to, time, look.rest);
+    else if (what === 'flop') pose.flop(s, time, 1, 3);
+    else if (what === 'charge') pose.windUp(s, 3, time, false);
+    else if (what === 'shuffle') {
+      this.stride += dt * 26;
+      s.face(MOODS.focused);
+      pose.shuffle(s, 1, this.stride, 1.2);
+    }
+    this.lastPose = Pose.Up;
+    this.settle(dt, time);
+    this.dressFeet(2);
+  }
+
+  // --- In a game ---------------------------------------------------------------
 
   update(w: World, p: Player, b: Body, x: number, y: number, z: number, facing: number, dt: number, time: number): void {
-    const { tmp, goal, root, bend } = Character;
-    const v = tmp.set(b.vx, 0, b.vy);
-    const speed = v.length();
-    const accel = this.push.copy(v).sub(this.lastV).divideScalar(Math.max(dt, 1e-3)).clampLength(0, 14);
-    this.lastV.copy(v);
+    const { s, look, to, accel } = this;
+    this.frame.position.set(x, z, y);
+    this.frame.rotation.y = Math.PI / 2 - facing;
 
-    const down = p.pose === Pose.Flop || p.pose === Pose.Tumble;
-    const rising = p.pose === Pose.GettingUp ? Math.min(1, p.poseTicks / 60) : 0;
-    const pitchGoal = down ? 1 : p.pose === Pose.GettingUp ? 1 - rising ** 2 * (3 - 2 * rising) : 0;
-    this.pitch += (pitchGoal - this.pitch) * (1 - Math.exp(-dt * 16));
-    const up = 1 - this.pitch;
-
-    this.squashSpeed += (-this.squash * 260 - this.squashSpeed * 13) * dt;
-    this.squash = THREE.MathUtils.clamp(this.squash + this.squashSpeed * dt, -0.28, 0.28);
-    this.lunge = Math.max(0, this.lunge - dt * 2.6);
-
-    // Feet slide out from under them, so they lean away from the way they speed up.
-    const winding = p.charge >= 0 ? Math.min(1, p.charge / 28) : 0;
+    // Everything below is seen from the character: x to the side, z ahead.
     const fx = Math.cos(facing);
     const fz = Math.sin(facing);
-    const wobble = Math.min(1, speed / 3) * up;
-    goal.set(
-      -accel.x * 0.035 + b.vx * 0.045 + Math.sin(time * 7.3 + b.id) * 0.06 * wobble - fx * winding * 0.22 + fx * this.lunge * 0.35,
-      0,
-      -accel.z * 0.035 + b.vy * 0.045 + Math.cos(time * 6.1 + b.id * 2) * 0.06 * wobble - fz * winding * 0.22 + fz * this.lunge * 0.35,
-    );
-    if (p.gripping >= 0) {
-      const g = gripPoint(w, p);
-      goal.x -= (g.x - x) * 0.35;
-      goal.z -= (g.y - y) * 0.35;
+    const speed = Math.hypot(b.vx, b.vy);
+    if (speed > 0.05) {
+      to.x = (b.vx * fz - b.vy * fx) / speed;
+      to.z = (b.vx * fx + b.vy * fz) / speed;
     }
-    this.lean.follow(goal, dt);
-
-    // Place the bean: lean about the feet, then tip right over for a flop.
-    const l = this.lean.at;
-    const body = this.body;
-    body.position.set(x, z + 0.02 + this.pitch * 0.3, y);
-    const turn = Q1.setFromAxisAngle(UP, Math.PI / 2 - facing);
-    const tilt = Q2.setFromUnitVectors(UP, goal.set(l.x * up, 1, l.z * up).normalize());
-    const flat = Q3.setFromAxisAngle(V_X, this.pitch * 1.45);
-    body.quaternion.copy(tilt).multiply(turn).multiply(flat);
-    const wide = 1 - this.squash * 0.7;
-    body.scale.set(wide, 1 + this.squash, wide);
-    if (this.pitch > 0.01) body.position.addScaledVector(goal.set(fx, 0, fz), -0.5 * this.pitch);
-    body.updateMatrixWorld();
-
-    // Hands.
-    const sideX = -fz;
-    const sideZ = fx;
-    const held = p.carrying >= 0 ? w.bodies[p.carrying] : null;
-    for (let i = 0; i < 2; i++) {
-      const s = i ? 1 : -1;
-      // The model's left is on the far side when it faces the other way.
-      root.set(-s * 0.31, 0.7, 0.03).applyMatrix4(body.matrixWorld);
-      let stiff = 190;
-      let damp = 13;
-      if (held) {
-        const grip = Math.max(0.12, held.r * 0.95);
-        const reach = 0.36 + held.r * 0.6;
-        goal.set(x + fx * reach + sideX * s * grip, z + 0.68 + Math.min(0.12, held.h * 0.3), y + fz * reach + sideZ * s * grip);
-        stiff = 900;
-        damp = 50;
-      } else if (p.gripping >= 0) {
-        const t = w.bodies[p.gripping];
-        const g = gripPoint(w, p);
-        // Hold the outside of a post or a friend, not the middle.
-        const dx = x - g.x;
-        const dz = y - g.y;
-        const d = Math.hypot(dx, dz) || 1;
-        const out = t.kind === 'player' ? 0.36 : t.kind === 'column' ? t.r * 0.8 : 0;
-        const high = t.kind === 'rug' ? 0.08 : Math.min(0.85, t.h * 0.95);
-        goal.set(g.x + (dx / d) * out - (dz / d) * s * 0.08, high, g.y + (dz / d) * out + (dx / d) * s * 0.08);
-        stiff = 1100;
-        damp = 55;
-      } else if (this.pitch > 0.5) {
-        goal.set(x + fx * 0.72 + sideX * s * 0.28, z + 0.16, y + fz * 0.72 + sideZ * s * 0.28);
-      } else if (this.lunge > 0.25) {
-        goal.set(x + fx * 0.78 + sideX * s * 0.14, z + 0.78, y + fz * 0.78 + sideZ * s * 0.14);
-        stiff = 1400;
-        damp = 60;
-      } else if (p.charge >= 0) {
-        const pull = 0.42 - winding * 0.3;
-        const shake = winding >= 1 ? Math.sin(time * 60 + i) * 0.015 : 0;
-        goal.set(x + fx * pull + sideX * s * 0.36 + shake, z + 0.76, y + fz * pull + sideZ * s * 0.36);
-        stiff = 500;
-        damp = 34;
-      } else {
-        // Out to the sides, and windmilling once it gets fast.
-        const panic = THREE.MathUtils.clamp((speed - 1.2) / 2.5, 0, 1);
-        const a = time * 11 + (i ? Math.PI : 0.4);
-        const spread = 0.5 + panic * 0.12;
-        goal.set(
-          x + sideX * s * spread + fx * (0.1 + Math.cos(a) * 0.24 * panic),
-          z + 0.5 + panic * 0.42 + Math.sin(a) * 0.26 * panic,
-          y + sideZ * s * spread + fz * (0.1 + Math.cos(a) * 0.24 * panic),
-        );
-      }
-      this.handAt[i].follow(goal, dt, stiff, damp);
-      const hand = this.handAt[i].at;
-      const reach = tmp.copy(hand).sub(root);
-      if (reach.length() > 1.05) hand.copy(root).addScaledVector(reach.normalize(), 1.05);
-      this.hands[i].position.copy(hand);
-      bend.copy(root).lerp(hand, 0.5);
-      bend.x += sideX * s * 0.16;
-      bend.z += sideZ * s * 0.16;
-      bend.y -= 0.1 * up;
-      this.arms[i].set(root, bend, hand);
+    const inv = 1 / Math.max(dt, 1e-3);
+    let ax = (b.vx - this.lastV.x) * inv;
+    let az = (b.vy - this.lastV.z) * inv;
+    const big = Math.hypot(ax, az);
+    if (big > 40) {
+      ax *= 40 / big;
+      az *= 40 / big;
     }
+    this.lastV.set(b.vx, 0, b.vy);
+    const soft = 1 - Math.exp(-dt * 12);
+    accel.x += (ax * fz - az * fx - accel.x) * soft;
+    accel.z += (ax * fx + az * fz - accel.z) * soft;
+    const turning = Math.abs(Math.atan2(Math.sin(facing - this.lastFacing), Math.cos(facing - this.lastFacing))) * inv;
+    this.lastFacing = facing;
 
-    // Feet.
-    const walking = speed > 0.15 && speed < 2.2 && up > 0.9 ? 1 : 0;
-    this.stride += dt * (4 + speed * 5);
-    for (let i = 0; i < 2; i++) {
-      const s = i ? 1 : -1;
-      root.set(-s * 0.15, 0.13, 0).applyMatrix4(body.matrixWorld);
-      if (this.pitch > 0.5) {
-        const kick = Math.sin(time * 13 + i * Math.PI) * 0.09 * Math.min(1, speed);
-        goal.set(x - fx * 0.95 + sideX * s * 0.17, z + 0.17 + Math.max(0, kick), y - fz * 0.95 + sideZ * s * 0.17);
-      } else {
-        const step = Math.sin(this.stride + i * Math.PI) * 0.13 * walking;
-        const skid = THREE.MathUtils.clamp((speed - 2) / 2.5, 0, 1);
-        const vx = speed > 0.1 ? b.vx / speed : 0;
-        const vz = speed > 0.1 ? b.vy / speed : 0;
-        const ahead = skid * (i ? 0.34 : 0.06) + step;
-        goal.set(
-          x + sideX * s * (0.16 + skid * 0.07) + vx * ahead,
-          z + 0.065 + (walking ? Math.max(0, Math.cos(this.stride + i * Math.PI)) * 0.05 : 0) + skid * (i ? 0.1 + 0.05 * Math.sin(time * 9) : 0),
-          y + sideZ * s * (0.16 + skid * 0.07) + vz * ahead,
-        );
-      }
-      this.footAt[i].follow(goal, dt);
-      const foot = this.footAt[i].at;
-      // Feet leave the floor late, but never fall behind the body.
-      foot.y = Math.max(foot.y, z + 0.06);
-      const far = tmp.copy(foot).sub(root);
-      if (far.length() > HIP_Y + 0.2) foot.copy(root).addScaledVector(far.normalize(), HIP_Y + 0.2);
-      const hasSock = i < p.socks;
-      this.feet[i].visible = hasSock;
-      this.bareFeet[i].visible = !hasSock;
-      this.legs[i].mesh.material = hasSock ? this.socked : this.bare;
-      const shown = hasSock ? this.feet[i] : this.bareFeet[i];
-      shown.position.copy(foot);
-      shown.rotation.set(this.pitch * 1.3, Math.PI / 2 - facing + s * -0.2, 0, 'YXZ');
-      bend.copy(root).lerp(foot, 0.5);
-      bend.x += fx * 0.05 * up;
-      bend.z += fz * 0.05 * up;
-      this.legs[i].set(root, bend, foot);
-    }
+    s.reset(look.rest);
+    this.notice(p, b, fx, fz);
+    if (this.riding) pose.ride(s, time, speed, accel);
+    else if (p.pose === Pose.Tumble) pose.tumble(s, Math.min(1, p.poseTicks / FLOP.tumbleTicks), this.way);
+    else if (p.pose === Pose.Flop) pose.flop(s, time, p.poseTicks / 60, speed);
+    else if (p.pose === Pose.GettingUp) pose.getUp(s, Math.min(1, p.poseTicks / FLOP.getUpTicks), this.wasTumbling, time, look.rest);
+    else this.stand(w, p, b, speed, turning, dt, time);
 
-    this.updateFace(speed, winding, down, dt, time);
+    this.lunge = Math.max(0, this.lunge - dt * 2.5);
+    this.settle(dt, time);
+    this.dressFeet(p.socks);
+    this.carried = p.carrying >= 0;
   }
 
-  private updateFace(speed: number, winding: number, down: boolean, dt: number, time: number): void {
-    const fear = down ? 1 : THREE.MathUtils.clamp((speed - 1.5) / 2.5, 0, 1);
-    this.blink -= dt;
-    if (this.blink < -0.12) this.blink = 1.5 + Math.random() * 3.5;
-    this.pupils.forEach((p, i) => {
-      p.rotation.set(-0.1 + fear * 0.15 + winding * 0.1, Math.sin(time * 0.7 + i * 0.2) * 0.18 * (1 - fear), 0);
-      p.scale.setScalar(1 - fear * 0.22);
-      p.parent!.scale.set(1 + fear * 0.12, this.blink < 0 ? 0.12 : 1 + fear * 0.12, 1);
-    });
-    this.brows.forEach((b, i) => {
-      const s = i ? 1 : -1;
-      b.position.y = 1.0 + fear * 0.055 - winding * 0.035;
-      b.rotation.set(-0.35, 0, Math.PI / 2 + s * (0.28 + winding * 0.35 - fear * 0.75), 'ZYX');
-    });
-    const open = winding > 0.1 ? 0.35 : 0.42 + fear * 0.75;
-    this.mouth.scale.set(winding > 0.1 ? 1.25 : 1.15 - fear * 0.25, open, 1);
+  /** Spots what changed since the last frame. */
+  private notice(p: Player, b: Body, fx: number, fz: number): void {
+    if (p.pose !== this.lastPose) {
+      if (p.pose === Pose.Tumble) this.way = b.vx * fx + b.vy * fz >= 0 ? 1 : -1;
+      if (p.pose === Pose.Tumble || p.pose === Pose.Flop) this.wasTumbling = p.pose === Pose.Tumble;
+      // Coming out of a somersault is the same as never having turned.
+      if (this.lastPose === Pose.Tumble) this.pitch -= Math.round(this.pitch / (Math.PI * 2)) * Math.PI * 2;
+      this.lastPose = p.pose;
+    }
+    if (p.socks < this.lastSocks && this.lunge > 0.9) this.throwing = true;
+    this.lastSocks = p.socks;
+    // Each notch of a push lands with a bounce.
+    const notch = notchOf(p);
+    if (notch > this.lastNotch && notch > 1) this.squashSpeed -= 1.6 + notch * 0.5;
+    this.lastNotch = notch;
+  }
+
+  private lookAbout(dt: number): void {
+    const { gaze, gazeGoal } = this;
+    this.nextGaze -= dt * this.look.energy;
+    if (this.nextGaze < 0) {
+      this.nextGaze = 0.8 + this.random() * 2.4;
+      // Often straight ahead, so that the face is mostly in view.
+      const away = this.random() > 0.4;
+      gazeGoal.x = away ? this.random() * 2 - 1 : 0;
+      gazeGoal.z = away ? this.random() * 1.4 - 0.7 : 0;
+    }
+    const k = 1 - Math.exp(-dt * 9);
+    gaze.x += (gazeGoal.x - gaze.x) * k;
+    gaze.z += (gazeGoal.z - gaze.z) * k;
+  }
+
+  /** Everything they do on their feet, from the calmest to the most urgent. */
+  private stand(w: World, p: Player, b: Body, speed: number, turning: number, dt: number, time: number): void {
+    const { s, look, to, accel } = this;
+    this.lookAbout(dt);
+    pose.idle(s, time, look.energy, this.gaze, b.id * 1.7);
+
+    const busy = p.charge >= 0 || p.gripping >= 0;
+    const flying = b.support === AIR && b.z > 0.12;
+    const slide = busy && p.gripping >= 0 ? 0 : pose.smooth(1.75, 3.6, speed);
+    // Feet run when they speed up, hold their speed or turn on the spot. Coasting slows down steadily, and then they only stand and hope.
+    const coasting = accel.z * Math.sign(to.z) < -0.28 && speed > 0.1;
+    const running = Math.max(
+      coasting ? 0 : pose.smooth(0.15, 0.5, speed) * pose.smooth(0.2, 0.8, to.z),
+      pose.smooth(0.5, 1.6, accel.z),
+      pose.smooth(2.5, 7, turning) * 0.7,
+    );
+    const goal = busy || flying ? 0 : running * (1 - slide);
+    this.scrabble += (goal - this.scrabble) * (1 - Math.exp(-dt * 14));
+    this.stride += dt * (19 + speed * 7);
+    if (this.scrabble > 0.05) s.face(look.rest, MOODS.focused, this.scrabble);
+    pose.shuffle(s, this.scrabble, this.stride, speed);
+    // A slow slide on still feet: a stiff, worried lean.
+    const drift = (1 - this.scrabble) * (1 - slide) * pose.smooth(0.4, 1.6, speed);
+    s.lean.x -= to.x * 0.16 * drift;
+    s.lean.z -= to.z * 0.16 * drift;
+    for (let i = 0; i < 2; i++) s.hands[i].y += drift * 0.2;
+    pose.skid(s, slide, to, time, look.rest);
+
+    if (b.support === FLOOR && w.floor.at(b.x, b.y) === Surface.Honey && !busy) {
+      // Stuck: they haul on one leg after the other.
+      const pull = Math.sin(time * 6);
+      s.face(MOODS.strain);
+      s.roll += pull * 0.12;
+      s.stretch += Math.abs(pull) * 0.07;
+      s.lean.z += 0.12;
+    }
+    if (flying) {
+      s.face(MOODS.panic);
+      for (let i = 0; i < 2; i++) {
+        s.hands[i].set((i ? 1 : -1) * 0.58, 1.12 + Math.sin(time * 22 + i * 2) * 0.14, 0.1);
+        s.feet[i].y += 0.05;
+        s.feet[i].z = Math.sin(time * 20 + i * Math.PI) * 0.22;
+      }
+    }
+
+    const holding = p.carrying >= 0;
+    if (p.charge >= 0) pose.windUp(s, notchOf(p), time, holding);
+    if (holding) {
+      const item = w.bodies[p.carrying];
+      const deep = item.r || item.hx;
+      const ahead = b.r + item.r * 0.6;
+      pose.carry(s, (item.r || item.hy) * 0.98 + 0.05, 0.64 + Math.min(0.2, item.h * 0.4), ahead, clamp(KINDS[item.kind].mass / 17, 0, 1), clamp(girth(0.7) + deep - ahead, 0, 0.3));
+    }
+    if (this.lunge > 0) pose.pushOut(s, this.lunge, this.throwing);
+    this.holdOn(w, p, b, speed, time);
+  }
+
+  /** Where a spot in the room is, seen from the character. */
+  private toFrame(wx: number, wz: number, out: THREE.Vector3): THREE.Vector3 {
+    const dx = wx - this.frame.position.x;
+    const dz = wz - this.frame.position.z;
+    const sin = Math.sin(this.frame.rotation.y);
+    const cos = Math.cos(this.frame.rotation.y);
+    return out.set(dx * cos - dz * sin, 0, dx * sin + dz * cos);
+  }
+
+  /** Hands on a post, a table or a friend. Friends hold hands half way, which is what makes a chain. */
+  private holdOn(w: World, p: Player, b: Body, speed: number, time: number): void {
+    const { s } = this;
+    const at = A;
+    let anchored = false;
+    if (p.gripping >= 0) {
+      const t = w.bodies[p.gripping];
+      const g = gripPoint(w, p);
+      this.toFrame(g.x, g.y, at);
+      const d = Math.hypot(at.x, at.z) || 1;
+      AWAY.x = -at.x / d;
+      AWAY.z = -at.z / d;
+      pose.hang(s, AWAY, speed, time);
+      anchored = true;
+      s.stiff = 1500;
+      s.damp = 72;
+      if (t.kind === 'player') this.takeHand(0, at, d);
+      else {
+        // Round both sides of a post, or side by side on an edge.
+        const post = KINDS[t.kind].post;
+        const apart = post ? t.r * 0.92 : 0.13;
+        const near = post ? t.r * 0.45 : 0;
+        const high = KINDS[t.kind].flat ? 0.09 : Math.min(0.9, t.h * 0.94) + t.z - b.z;
+        // Never cross the arms.
+        const flip = AWAY.z > 0 ? 1 : -1;
+        for (let i = 0; i < 2; i++) {
+          const side = (i ? 1 : -1) * flip;
+          s.hands[i].set(at.x + AWAY.x * near + AWAY.z * side * apart, high, at.z + AWAY.z * near - AWAY.x * side * apart);
+        }
+      }
+    }
+    // Someone hangs on to us: give them a hand.
+    for (const o of w.players) {
+      if (o.gripping !== p.body || o === p) continue;
+      const other = w.bodies[o.body];
+      this.toFrame(other.x, other.y, at);
+      const d = Math.hypot(at.x, at.z) || 1;
+      if (!anchored) {
+        // Nobody holds the front of the chain, so this one braces against the pull.
+        s.lean.x = s.lean.x * 0.4 - (at.x / d) * 0.32;
+        s.lean.z = s.lean.z * 0.4 - (at.z / d) * 0.32;
+        s.reach = 1.75;
+        if (s.mix < 0.5 && p.charge < 0) s.face(MOODS.determined, MOODS.panic, pose.smooth(2.5, 5, speed));
+      }
+      if (p.charge < 0 && this.lunge < 0.3 && p.carrying < 0) this.takeHand(1, at, d);
+      break;
+    }
+  }
+
+  /** Holds hands half way to a friend, with the nearer hand. The other one waves about. */
+  private takeHand(slot: number, at: THREE.Vector3, d: number): void {
+    const { s, chainHand } = this;
+    const side = at.x / d;
+    if (Math.abs(side) > 0.25) chainHand[slot] = side > 0 ? 1 : 0;
+    if (slot === 1 && s.stiff > 1000) chainHand[1] = 1 - chainHand[0];
+    const i = chainHand[slot];
+    // Whoever hangs on leans back, so the hands meet nearer to them, one on top of the other.
+    const k = slot === 0 ? 0.4 : 0.6;
+    s.hands[i].set(at.x * k, slot === 0 ? 0.87 : 0.77, at.z * k);
+    if (slot === 0) {
+      s.lean.x *= 0.6;
+      s.lean.z *= 0.6;
+      s.hands[1 - i].set(AWAY.x * 0.75 + (i ? -0.2 : 0.2), 1.2, AWAY.z * 0.75);
+    }
+    s.stiff = Math.max(s.stiff, 1500);
+    s.damp = Math.max(s.damp, 72);
+  }
+
+  // --- From the stance to the screen ----------------------------------------------
+
+  private settle(dt: number, time: number): void {
+    const { s, body, accel } = this;
+    const k = 1 - Math.exp(-dt * s.quick);
+    this.pitch += (s.pitch - this.pitch) * k;
+    this.roll += (s.roll - this.roll) * k;
+    this.yaw += (s.yaw - this.yaw) * k;
+    this.lift += (s.lift - this.lift) * k;
+    this.stretch += (s.stretch - this.stretch) * k;
+    const kHead = 1 - Math.exp(-dt * 12);
+    this.headYaw += (s.headYaw - this.headYaw) * kHead;
+    this.headPitch += (s.headPitch - this.headPitch) * kHead;
+    this.handSize += (s.handSize - this.handSize) * (1 - Math.exp(-dt * 24));
+
+    const steps = Math.max(1, Math.ceil(dt / 0.012));
+    for (let i = 0; i < steps; i++) {
+      this.squashSpeed += (-this.squash * 260 - this.squashSpeed * 13) * (dt / steps);
+      this.squash = clamp(this.squash + this.squashSpeed * (dt / steps), -0.28, 0.28);
+    }
+
+    // The body tips about the feet. A sudden push leaves it behind for a moment.
+    GOAL.set(clamp(s.lean.x - accel.x * 0.022, -0.95, 0.95), 0, clamp(s.lean.z - accel.z * 0.022, -0.95, 0.95));
+    this.lean.follow(GOAL, dt, 150, 12);
+    const l = this.lean.at;
+    const n = 1 / Math.hypot(l.x, 1, l.z);
+    const tall = 1 + this.stretch + this.squash;
+    // Squashing brings the middle down, so that the feet stay under them.
+    const high = CENTRE + (CENTRE - 0.255) * (tall - 1) * Math.max(0, Math.cos(this.pitch));
+    body.position.set(l.x * n * high, n * high + this.lift, l.z * n * high);
+    Q1.setFromUnitVectors(UP, GOAL.set(l.x * n, n, l.z * n));
+    E1.set(this.pitch, this.yaw, this.roll, 'YXZ');
+    body.quaternion.copy(Q1).multiply(Q2.setFromEuler(E1));
+    const wide = 1 / Math.sqrt(tall);
+    body.scale.set(wide, tall, wide);
+    body.updateMatrix();
+
+    this.placeHands(dt);
+    this.placeFeet(dt);
+
+    // Head, hat and tie.
+    this.face.object.rotation.set(this.headPitch, this.headYaw, 0, 'YXZ');
+    this.face.dizzy = s.dizzy;
+    this.face.update(s.moodA, s.moodB, clamp(s.mix, 0, 1), s.moodQuick, s.lookX, s.lookY, this.headPitch, dt, time);
+    GOAL.set(l.x, this.squash, l.z);
+    this.swing.follow(GOAL, dt, 210, 9);
+    const lagX = clamp(this.swing.at.z - l.z, -0.3, 0.3);
+    const lagZ = clamp(l.x - this.swing.at.x, -0.3, 0.3);
+    this.face.setHat(lagX * 0.6, lagZ * 0.6, Math.max(0, this.swing.at.y - this.squash) * 0.22);
+    if (this.tie) this.tie.rotation.z = clamp(lagZ * 1.6 - l.x * 0.7, -0.7, 0.7);
+
+    this.stars.visible = s.dizzy;
+    if (s.dizzy) {
+      this.stars.position.set(0, 0.66, 0).applyMatrix4(body.matrix);
+      this.stars.position.y = Math.max(0.5, this.stars.position.y);
+      this.stars.rotation.set(Math.sin(time * 3) * 0.12, time * 5, Math.cos(time * 3) * 0.12);
+    }
+  }
+
+  private placeHands(dt: number): void {
+    const { s, body, accel } = this;
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1;
+      ROOT.set(side * (girth(SHOULDER) - 0.035), SHOULDER - CENTRE, 0.02).applyMatrix4(body.matrix);
+      GOAL.copy(s.hands[i]);
+      if (s.whirl) GOAL.applyMatrix4(body.matrix);
+      GOAL.y = Math.max(GOAL.y, 0.1);
+      const at = this.handAt[i];
+      // Loose hands trail behind; busy ones don't.
+      const loose = s.stiff < 600 ? 0.55 : 0;
+      at.kick(-accel.x * dt * loose, 0, -accel.z * dt * loose);
+      at.follow(GOAL, dt, s.stiff, s.damp);
+      const hand = at.at;
+      GOAL.copy(hand).sub(ROOT);
+      const far = GOAL.length();
+      if (far > s.reach) hand.copy(ROOT).addScaledVector(GOAL, s.reach / far);
+      // Elbows go out, and hang a little when there is slack.
+      const slack = Math.max(0, 1 - far / 0.75);
+      BEND.copy(ROOT).lerp(hand, 0.5);
+      GOAL.set(side, -0.35, 0).transformDirection(body.matrix);
+      BEND.addScaledVector(GOAL, 0.07 + slack * 0.2);
+      this.arms.set(i, ROOT, BEND, hand);
+      this.hands[i].position.copy(hand);
+      this.hands[i].quaternion.setFromUnitVectors(UP, this.arms.ends[i]);
+      this.hands[i].scale.setScalar(this.handSize);
+    }
+  }
+
+  private placeFeet(dt: number): void {
+    const { s, body, accel } = this;
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1;
+      ROOT.set(side * 0.155, HIP - CENTRE, 0.01).applyMatrix4(body.matrix);
+      GOAL.copy(s.feet[i]);
+      if (s.whirl) GOAL.applyMatrix4(body.matrix);
+      const at = this.footAt[i];
+      at.kick(-accel.x * dt * 0.2, 0, -accel.z * dt * 0.2);
+      at.follow(GOAL, dt, s.footStiff, Math.sqrt(s.footStiff) * 1.5);
+      const foot = at.at;
+      // Legs stretch like rubber, but not for ever.
+      GOAL.copy(foot).sub(ROOT);
+      const far = GOAL.length();
+      if (far > 0.66) foot.copy(ROOT).addScaledVector(GOAL, 0.66 / far);
+      foot.y = Math.max(foot.y, 0.065);
+
+      this.toes[i] += (s.toes[i] - this.toes[i]) * (1 - Math.exp(-dt * 26));
+      Q1.setFromEuler(E1.set(this.toes[i], side * 0.16, 0, 'YXZ'));
+      if (s.whirl) Q1.premultiply(body.quaternion);
+      for (const f of this.feet[i]) {
+        if (!f.visible) continue;
+        f.position.copy(foot);
+        f.quaternion.copy(Q1);
+      }
+      // Knees point forwards, and out when the leg is folded up.
+      BEND.copy(ROOT).lerp(foot, 0.5);
+      const fold = Math.max(0, 0.36 - far) * 0.8;
+      BEND.x += side * fold * 0.5;
+      BEND.z += fold * Math.cos(this.pitch);
+      this.legs.set(i, ROOT, BEND, foot);
+    }
+  }
+
+  private dressFeet(socks: number): void {
+    for (let i = 0; i < 2; i++) {
+      const wear = this.grippy && i === 1 ? 2 : i < socks ? 0 : 1;
+      if (wear === this.wearing[i]) continue;
+      const from = this.feet[i][this.wearing[i]];
+      const next = this.feet[i][wear];
+      next.position.copy(from.position);
+      next.quaternion.copy(from.quaternion);
+      from.visible = false;
+      next.visible = true;
+      this.wearing[i] = wear;
+      this.legs.paint(i, this.legStyles[wear]);
+    }
   }
 }
+
+// Shared scratch space, so that drawing makes no garbage.
+const A = new V();
+const AWAY = { x: 0, z: 0 };
+const GOAL = new V();
+const ROOT = new V();
+const BEND = new V();
 const Q1 = new THREE.Quaternion();
 const Q2 = new THREE.Quaternion();
-const Q3 = new THREE.Quaternion();
-
-function footModel(sole: THREE.Material, toe: THREE.Material): THREE.Group {
-  const g = new THREE.Group();
-  const main = mesh(new THREE.SphereGeometry(0.1, 20, 14), sole, 0, 0.01, 0.045);
-  main.scale.set(0.85, 0.66, 1.4);
-  const tip = mesh(new THREE.SphereGeometry(0.085, 18, 12), toe, 0, 0.008, 0.115);
-  tip.scale.set(0.9, 0.68, 0.98);
-  g.add(main, tip);
-  return g;
-}
-
-/** Trousers or skin at the top of the leg, then a striped sock. */
-function legTexture(look: Look): THREE.Texture {
-  const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
-  return canvasTexture(8, 256, (c) => {
-    // The canvas runs from the foot (top) to the hip (bottom).
-    c.fillStyle = hex(look.skin);
-    c.fillRect(0, 0, 8, 256);
-    for (let i = 0; i < 9; i++) {
-      c.fillStyle = i % 2 ? '#ffffff' : hex(look.sock);
-      c.fillRect(0, i * 17, 8, 17);
-    }
-  });
-}
+const E1 = new THREE.Euler();
