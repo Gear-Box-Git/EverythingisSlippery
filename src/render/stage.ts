@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { disposeScene, pixelRatio, sharedRenderer, tooSlow } from './renderer';
 import { DAYLIGHT, type RoomLight } from './rooms/parts';
 
 /** The renderer, the lights and the camera. */
@@ -8,8 +9,9 @@ export class Stage {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(30, 1, 1, 80);
 
-  private sharpness = 1;
-  private slow = 0;
+  private readonly shared: ReturnType<typeof sharedRenderer>;
+  private readonly onResize = () => this.resize();
+  private framing: ((camera: THREE.PerspectiveCamera) => void) | null = null;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -17,11 +19,9 @@ export class Stage {
     private depth: number,
     light: RoomLight = DAYLIGHT,
   ) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.shared = sharedRenderer(canvas);
+    this.renderer = this.shared.renderer;
     this.renderer.toneMappingExposure = light.exposure;
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
@@ -42,17 +42,24 @@ export class Stage {
     this.scene.add(sun, sun.target);
 
     this.resize();
-    addEventListener('resize', () => this.resize());
+    addEventListener('resize', this.onResize);
+  }
+
+  /** Points the camera by hand, now and whenever the window changes size. */
+  frameWith(framing: (camera: THREE.PerspectiveCamera) => void): void {
+    this.framing = framing;
+    this.resize();
   }
 
   resize(): void {
     const w = innerWidth;
     const h = innerHeight;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * this.sharpness);
+    this.renderer.setPixelRatio(pixelRatio(this.shared));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.frameRoom();
+    if (this.framing) this.framing(this.camera);
+    else this.frameRoom();
   }
 
   /** Backs the camera off until the whole floor and most of the back wall are in the picture. */
@@ -81,14 +88,15 @@ export class Stage {
 
   /** Draws fewer pixels on a computer that can't keep up. Smooth sliding matters more than sharp edges. */
   keepUp(dt: number): void {
-    this.slow = Math.max(0, this.slow + (dt > 0.021 ? 1 : -0.5));
-    if (this.slow < 60 || this.sharpness <= 0.5) return;
-    this.sharpness -= 0.15;
-    this.slow = 0;
-    this.resize();
+    if (tooSlow(this.shared, dt)) this.resize();
   }
 
   render(): void {
     this.renderer.render(this.scene, this.camera);
+  }
+
+  dispose(): void {
+    removeEventListener('resize', this.onResize);
+    disposeScene(this.scene);
   }
 }

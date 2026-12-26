@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Seen } from '../game/registry';
 import type { GameMap } from '../maps/map';
 import { type Forecast, forecast } from '../sim/predict';
 import { Surface } from '../sim/tuning';
@@ -18,13 +19,6 @@ const SPILL_COLOUR: Record<number, number> = {
   [Surface.Honey]: 0xe07a00,
 };
 
-interface Seen {
-  x: number;
-  y: number;
-  z: number;
-  angle: number;
-}
-
 /** Draws a world. It reads the simulation and never changes it. */
 export class GameView {
   readonly stage: Stage;
@@ -37,10 +31,17 @@ export class GameView {
   private before: Seen[] = [];
   private nextForecast = 0;
   private time = 0;
+  private blend = 1;
   private readonly room: Room;
   private readonly outfit: Outfit;
 
-  constructor(canvas: HTMLCanvasElement, map: GameMap, w: World) {
+  /** `looks` says which of LOOKS each player chose. Left out, player 1 is the first, and so on. */
+  constructor(
+    canvas: HTMLCanvasElement,
+    map: GameMap,
+    w: World,
+    private readonly looks: readonly number[] = LOOKS.map((_, i) => i),
+  ) {
     this.room = buildRoom(map.theme, map.width, map.depth);
     this.outfit = OUTFIT_FOR[map.theme];
     this.stage = new Stage(canvas, map.width, map.depth, this.room.light);
@@ -53,6 +54,23 @@ export class GameView {
   /** Call just before each tick, so that drawing can blend between ticks. */
   remember(w: World): void {
     this.before = w.bodies.map(({ x, y, z, angle }) => ({ x, y, z, angle }));
+  }
+
+  /** Where a body is drawn: between where it was a tick ago and where it is now. */
+  readonly seen = (b: Body): Seen => {
+    const o = this.before[b.id] ?? b;
+    const k = this.blend;
+    return {
+      x: o.x + (b.x - o.x) * k,
+      y: o.y + (b.y - o.y) * k,
+      z: o.z + (b.z - o.z) * k,
+      angle: o.angle + (b.angle - o.angle) * k,
+    };
+  };
+
+  /** Sets the blend before anything asks for `seen`. */
+  blendTo(blend: number): void {
+    this.blend = blend;
   }
 
   /** Call after each tick. */
@@ -75,15 +93,8 @@ export class GameView {
   draw(w: World, blend: number, dt: number, active: (player: number) => boolean): void {
     this.time += dt;
     this.room.update?.(this.time, dt);
-    const at = (b: Body): Seen => {
-      const o = this.before[b.id] ?? b;
-      return {
-        x: o.x + (b.x - o.x) * blend,
-        y: o.y + (b.y - o.y) * blend,
-        z: o.z + (b.z - o.z) * blend,
-        angle: o.angle + (b.angle - o.angle) * blend,
-      };
-    };
+    this.blend = blend;
+    const at = this.seen;
 
     for (const b of w.bodies) {
       if (this.models[b.id] === undefined) {
@@ -111,8 +122,9 @@ export class GameView {
 
     w.players.forEach((p, i) => {
       if (!this.characters[i]) {
-        this.characters[i] = new Character(LOOKS[i % LOOKS.length], this.outfit);
-        this.lines[i] = new SlideLine(LOOKS[i % LOOKS.length].colour);
+        const look = LOOKS[(this.looks[i] ?? i) % LOOKS.length];
+        this.characters[i] = new Character(look, this.outfit);
+        this.lines[i] = new SlideLine(look.colour);
         this.stage.scene.add(this.characters[i].object, this.lines[i].object);
       }
       const b = w.bodies[p.body];
@@ -135,5 +147,9 @@ export class GameView {
     const b = w.bodies[p.body];
     const worthIt = wanted && b.alive && (p.charge >= 0 || Math.hypot(b.vx, b.vy) > 0.5);
     this.forecasts[i] = worthIt ? forecast(w, i) : null;
+  }
+
+  dispose(): void {
+    this.stage.dispose();
   }
 }
