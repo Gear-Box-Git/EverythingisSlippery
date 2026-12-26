@@ -23,8 +23,6 @@ export interface KindDef {
   spill?: { surface: Surface; radius: number };
   /** Flat enough to walk on, so nothing bumps into it. */
   flat?: boolean;
-  /** Carried in one hand, so the other can still shove and hang on. Things can be stacked on it. */
-  oneHand?: boolean;
   /** Players can ride it, sitting this high. */
   seat?: number;
   /** How many small things its basket holds. */
@@ -41,6 +39,8 @@ export interface KindDef {
   bowls?: boolean;
   /** Mops the floor back to clean wax this far round itself. */
   cleans?: number;
+  /** Carried in one hand, so the other can still shove and hang on. Things can be stacked on it. */
+  oneHand?: boolean;
 }
 
 const kinds = {

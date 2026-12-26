@@ -39,8 +39,6 @@ export interface Body {
   support: number;
   /** The player index carrying it, or -1. */
   heldBy: number;
-  /** Its place in the pile on the tray that `heldBy` carries, counting from 1, or 0 when it is not in one. */
-  stack: number;
   /** The trolley or chair it is in or on, or -1. Riders and groceries move with it. */
   inside: number;
   /** A steady pull in m/s² on this and whatever stands on it, against friction. A mode sets it, and the slide line allows for it. */
@@ -50,6 +48,8 @@ export interface Body {
   fuel: number;
   /** Ticks until it leaves the game, or 0 to stay. */
   leaves: number;
+  /** Its place in the pile on the tray that `heldBy` carries, counting from 1, or 0 when it is not in one. */
+  stack: number;
   /** A body it passes through for a moment, so a throw never hits the thrower. */
   ignore: number;
   ignoreTicks: number;
@@ -165,12 +165,12 @@ export function addBody(w: World, kind: Kind, x: number, y: number, o: BodyOptio
     spin: 0,
     support: FLOOR,
     heldBy: -1,
-    stack: 0,
     inside: -1,
     pullX: 0,
     pullY: 0,
     fuel: def.jet?.ticks ?? 0,
     leaves: 0,
+    stack: 0,
     ignore: -1,
     ignoreTicks: 0,
   };

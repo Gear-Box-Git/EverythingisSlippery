@@ -2,7 +2,7 @@ import { applyImpulse, closestPoint, closing, contains, girth, invMass, isLoose 
 import { KINDS } from './kinds';
 import { TAU, atan2, clamp, cos, len, sin, wrapAngle } from './math';
 import { BUTTER, DT, FLOP, GRAB, GRIPPY, HONEY_FLING_SPEED, JET, PUSH, RIDE, SHOVE, SHUFFLE, Surface, TRAY } from './tuning';
-import { dismount, freeSpot, moverOf, seatInReach, mount, settleMass, stow, topItem, basketInReach } from './ride';
+import { basketInReach, dismount, freeSpot, mount, moverOf, seatInReach, settleMass, stow, topItem } from './ride';
 import { AIR, type Body, Button, FLOOR, type Input, type Player, Pose, type World } from './world';
 
 /** The four moves: shuffle, shove or throw, grab and flop. */
@@ -140,7 +140,8 @@ export type Push =
 export function planPush(w: World, index: number, notch: number): Push {
   const p = w.players[index];
   const hands = p.carrying >= 0 ? w.bodies[p.carrying] : null;
-  if (hands && !KINDS[hands.kind].oneHand) return { type: 'throw', item: hands };
+  const oneHand = hands !== null && !!KINDS[hands.kind].oneHand;
+  if (hands && !oneHand) return { type: 'throw', item: hands };
   const b = moverOf(w, p);
   const mine = girth(b);
   const aim = aimOf(p);
@@ -186,7 +187,7 @@ const topOfPile = (w: World, index: number): Body | undefined => pileOf(w, index
 export function stackOn(w: World, index: number, item: Body): void {
   item.stack = pileOf(w, index).length + 1;
   item.heldBy = index;
-  settleMass(w, bodyOf(w, w.players[index]));
+  settleMass(w, moverOf(w, w.players[index]));
   followHands(w, w.players[index]);
 }
 
@@ -194,7 +195,6 @@ export function stackOn(w: World, index: number, item: Body): void {
 export function unstack(w: World, index: number, item: Body): void {
   for (const o of pileOf(w, index)) if (o.stack > item.stack) o.stack--;
   freeFromHands(w, w.players[index], item);
-  settleMass(w, bodyOf(w, w.players[index]));
 }
 
 /**
@@ -243,14 +243,14 @@ function release(w: World, index: number): void {
     w.events.push({ type: 'sock', player: index });
   } else {
     item = push.item;
-    if (item.stack > 0) unstack(w, index, item);
-    else if (item.inside >= 0) {
+    if (item.inside >= 0) {
       item.inside = -1;
       settleMass(w, b);
       item.vx = b.vx;
       item.vy = b.vy;
       item.spin = 0;
-    } else detach(w, p);
+    } else if (item.stack > 0) unstack(w, index, item);
+    else detach(w, p);
     w.events.push({ type: 'throw', player: index, item: item.id, notch });
   }
   // Holding on to something while you throw would swallow the kick.
@@ -355,14 +355,13 @@ function freeFromHands(w: World, p: Player, item: Body): void {
   item.vy = b.vy;
   item.vz = 0;
   item.spin = 0;
+  settleMass(w, moverOf(w, p));
 }
 
 function detach(w: World, p: Player): void {
-  const b = bodyOf(w, p);
   freeFromHands(w, p, w.bodies[p.carrying]);
   p.carrying = -1;
   p.grabLocked = true;
-  settleMass(w, b);
 }
 
 /** Lets go of whatever they carry. It keeps their speed and flies on. */
@@ -475,7 +474,7 @@ function updateGrab(w: World, index: number, held: number, pressed: number): voi
   }
 }
 
-function pickUp(w: World, index: number, item: Body): void {
+export function pickUp(w: World, index: number, item: Body): void {
   const p = w.players[index];
   const b = moverOf(w, p);
   // Catching something heavy that is moving takes you with it.
@@ -504,7 +503,10 @@ export function followHands(w: World, p: Player): void {
   const item = w.bodies[p.carrying];
   const oneHand = !!KINDS[item.kind].oneHand;
   const d = oneHand ? TRAY.reach : b.r + girth(item) * 0.6;
-  hold(item, b, b.x + cos(p.facing) * d, b.y + sin(p.facing) * d, b.z + (oneHand ? TRAY.height : 0.62), p.facing);
+  // Facing a wall, hold it in close and not through the wall.
+  const x = clamp(b.x + cos(p.facing) * d, 0.05, w.floor.width - 0.05);
+  const y = clamp(b.y + sin(p.facing) * d, 0.05, w.floor.depth - 0.05);
+  hold(item, b, x, y, b.z + (oneHand ? TRAY.height : 0.62), p.facing);
   if (!oneHand) return;
   for (const o of w.bodies)
     if (o.stack > 0 && o.heldBy === item.heldBy) hold(o, b, item.x, item.y, item.z + item.h + (o.stack - 1) * TRAY.step, p.facing);
