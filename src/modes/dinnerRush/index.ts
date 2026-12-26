@@ -81,7 +81,9 @@ export const dinnerRush: GameMode = {
     if (!playing) return;
     if (m.left === RUSH.polisher) polish(w);
     if (m.left === RUSH.lastOrders) cue(w, 'last-orders', -1, HALF.x, HALF.y);
-    if (m.left === 0) cue(w, 'time-up', -1, HALF.x, HALF.y);
+    if (m.left > 0) return;
+    m.want.fill(0);
+    cue(w, 'time-up', -1, HALF.x, HALF.y);
   },
 
   result(w) {
@@ -92,8 +94,8 @@ export const dinnerRush: GameMode = {
   },
   timeLeft: (w) => rush(w).left / TICK_RATE,
   status(w, i) {
-    const n = pileOf(w, i).length;
-    const { score } = rush(w);
+    const { score, left } = rush(w);
+    const n = left > 0 ? pileOf(w, i).length : 0;
     return `${score[i]} ${score[i] === 1 ? 'point' : 'points'}${n ? `, ${n} on the tray` : ''}`;
   },
 };
