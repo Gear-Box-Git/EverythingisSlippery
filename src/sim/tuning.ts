@@ -65,6 +65,8 @@ export const GRAB = {
 export const FLOP = {
   frictionScale: 0.5,
   lunge: 1.0,
+  /** Someone who can't stand up under a table wriggles out at this speed. */
+  crawlSpeed: 0.7,
   height: 0.45,
   minTicks: 24,
   getUpTicks: 60,
@@ -89,7 +91,10 @@ export const RIDE = {
   swing: 7,
 };
 
-export const JET = { reach: 2.8, cone: 0.88, blow: 130 };
+/** Walking a trolley by its handle: these scale the shuffle. Slow, but you choose your line. */
+export const PUSH = { accel: 1.5, topSpeed: 1.55, bend: 2 };
+
+export const JET = { reach: 2.8, cone: 0.88, blow: 300 };
 
 export const GRIPPY = {
   /** Ticks of holding grab on nothing before the sock bites. */

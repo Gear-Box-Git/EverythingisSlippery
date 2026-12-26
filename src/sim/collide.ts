@@ -85,7 +85,8 @@ const boundingRadius = (b: Body) => (b.r > 0 ? b.r : Math.sqrt(b.hx * b.hx + b.h
 
 function overlapsInHeight(a: Body, b: Body): boolean {
   // Rugs go under furniture and feet, and are stopped only by the building.
-  if (KINDS[a.kind].flat || KINDS[b.kind].flat) return a.mass === 0 || b.mass === 0;
+  if (KINDS[a.kind].flat || KINDS[b.kind].flat)
+    return (a.mass === 0 || b.mass === 0) && !KINDS[a.kind].driven && !KINDS[b.kind].driven;
   const aLow = a.z + (KINDS[a.kind].gap ?? 0);
   const bLow = b.z + (KINDS[b.kind].gap ?? 0);
   // A little slack lets something that rests on a table top clear its edge.

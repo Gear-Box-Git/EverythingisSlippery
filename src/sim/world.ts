@@ -41,6 +41,9 @@ export interface Body {
   heldBy: number;
   /** The trolley or chair it is in or on, or -1. Riders and groceries move with it. */
   inside: number;
+  /** A steady pull in m/s² on this and whatever stands on it, against friction. A mode sets it, and the slide line allows for it. */
+  pullX: number;
+  pullY: number;
   /** Ticks of spray left. */
   fuel: number;
   /** Ticks until it leaves the game, or 0 to stay. */
@@ -88,7 +91,7 @@ export type GameEvent =
   | { type: 'bump'; x: number; y: number; z: number; speed: number; a: number; b: number }
   | { type: 'shove'; player: number; target: number; notch: number; x: number; y: number }
   | { type: 'throw'; player: number; item: number; notch: number }
-  | { type: 'sock' | 'whiff' | 'pickup' | 'drop' | 'grip' | 'flop' | 'getup' | 'knock' | 'mount' | 'dismount' | 'stow' | 'climb' | 'spray' | 'brake'; player: number }
+  | { type: 'sock' | 'whiff' | 'pickup' | 'drop' | 'grip' | 'flop' | 'getup' | 'knock' | 'mount' | 'dismount' | 'stow' | 'lose' | 'climb' | 'spray' | 'brake'; player: number }
   | { type: 'spill'; x: number; y: number; surface: number; radius: number }
   | { type: 'land'; body: number; speed: number };
 
@@ -159,6 +162,8 @@ export function addBody(w: World, kind: Kind, x: number, y: number, o: BodyOptio
     support: FLOOR,
     heldBy: -1,
     inside: -1,
+    pullX: 0,
+    pullY: 0,
     fuel: def.jet?.ticks ?? 0,
     leaves: 0,
     ignore: -1,

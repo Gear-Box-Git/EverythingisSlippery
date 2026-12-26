@@ -13,10 +13,9 @@ export const moverOf = (w: World, p: Player): Body => w.bodies[p.riding >= 0 ? p
 export function settleMass(w: World, b: Body): void {
   if (KINDS[b.kind].mass === 0) return;
   let mass = KINDS[b.kind].mass;
-  const p = b.kind === 'player' ? w.players.find((o) => o.body === b.id) : undefined;
-  if (p && p.carrying >= 0) mass += w.bodies[p.carrying].mass;
+  const hands = b.kind === 'player' ? w.players.findIndex((o) => o.body === b.id) : -1;
   for (const o of w.bodies) {
-    if (!o.alive || o.inside !== b.id) continue;
+    if (!o.alive || (o.inside !== b.id && (hands < 0 || o.heldBy !== hands))) continue;
     if (o.kind === 'player') settleMass(w, o);
     mass += o.mass;
   }
@@ -117,8 +116,8 @@ export function freeSpot(w: World, x: number, y: number, r: number, z: number, c
   return !w.bodies.some((o) => isLoose(o) && counts(o) && z <= o.z + o.h && distance(o, x, y) < r);
 }
 
-/** Puts a small thing in a basket. `by` is the player who did it, or -1 if it fell in. */
-export function stow(w: World, item: Body, vehicle: Body, by: number): void {
+/** Puts a loose thing in a basket. `by` is the player who did it, or -1 if it fell in. Modes may call it. */
+export function stow(w: World, item: Body, vehicle: Body, by = -1): void {
   const total = vehicle.mass + item.mass;
   vehicle.vx = (vehicle.vx * vehicle.mass + item.vx * item.mass) / total;
   vehicle.vy = (vehicle.vy * vehicle.mass + item.vy * item.mass) / total;
@@ -156,6 +155,37 @@ export function loseItem(w: World, vehicle: Body): void {
   item.support = AIR;
   item.ignore = vehicle.id;
   item.ignoreTicks = 25;
+  w.events.push({ type: 'lose', player: riderOf(w, vehicle.id) });
+}
+
+/** Someone on foot holding a trolley has it by the handle. */
+export const pushedBy = (w: World, vehicle: number): number =>
+  KINDS[w.bodies[vehicle].kind].steers ? w.players.findIndex((p) => p.gripping === vehicle && p.riding < 0) : -1;
+
+/** Keeps a pushed trolley straight in front of whoever has the handle. */
+export function pushTrolley(w: World, index: number): void {
+  const p = w.players[index];
+  if (p.gripping < 0 || pushedBy(w, p.gripping) !== index) return;
+  const b = w.bodies[p.body];
+  const v = w.bodies[p.gripping];
+  if (riderOf(w, v.id) >= 0) return;
+  const d = b.r + v.hx + 0.06;
+  let vx = (b.x + cos(p.facing) * d - v.x) * 7;
+  let vy = (b.y + sin(p.facing) * d - v.y) * 7;
+  const fast = len(vx, vy);
+  if (fast > 4) {
+    vx *= 4 / fast;
+    vy *= 4 / fast;
+  }
+  // Each pulls on the other, so swinging it round costs you some of your own line.
+  const shared = (b.mass * v.mass) / (b.mass + v.mass);
+  const jx = (b.vx + vx - v.vx) * shared * 0.5;
+  const jy = (b.vy + vy - v.vy) * shared * 0.5;
+  v.vx += jx / v.mass;
+  v.vy += jy / v.mass;
+  b.vx -= jx / b.mass;
+  b.vy -= jy / b.mass;
+  v.spin = wrapAngle(p.facing - v.angle) * 9;
 }
 
 /** Swings wheels round to face the way they roll. */

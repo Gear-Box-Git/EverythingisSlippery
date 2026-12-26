@@ -14,7 +14,7 @@ import {
 import { KINDS } from './kinds';
 import { clamp, len } from './math';
 import { controlPlayer, followHands, gripPoint, knockOver, updateSocks } from './moves';
-import { catchInBasket, followRide, loseItem, moverOf, riderOf, steerWheels } from './ride';
+import { catchInBasket, followRide, loseItem, moverOf, pushTrolley, riderOf, steerWheels } from './ride';
 import { BOUNCE, CLIMB_SPEED, DT, FLOP, FRICTION, GRAB, GRAVITY, GRIPPY, RIDE, RUG_FRICTION, SOCK, SPILL_SPEED, Surface } from './tuning';
 import { AIR, type Body, FLOOR, type Input, NO_INPUT, type Player, Pose, type World } from './world';
 
@@ -33,6 +33,7 @@ export function stepWorld(w: World, inputs: readonly Input[]): void {
     const mover = controlPlayer(w, i, inputs[i] ?? NO_INPUT);
     if (mover >= 0) driving.add(mover);
     brakeOnSock(w, p);
+    pushTrolley(w, i);
   });
 
   const platforms = w.bodies.filter((b) => isLoose(b) && KINDS[b.kind].platformGrip);
@@ -92,15 +93,17 @@ function keepInRoom(w: World, b: Body): void {
 function brakeOnSock(w: World, p: Player): void {
   if (p.grippy !== 2) return;
   const b = moverOf(w, p);
-  const v = len(b.vx, b.vy);
+  if (b.support === AIR) return;
+  // On a rug it grips the rug, not the floor.
+  const rug = b.support >= 0 ? w.bodies[b.support] : null;
+  const vx = b.vx - (rug ? rug.vx - rug.spin * (b.y - rug.y) : 0);
+  const vy = b.vy - (rug ? rug.vy + rug.spin * (b.x - rug.x) : 0);
+  const v = len(vx, vy);
   const slow = GRIPPY.brake * DT;
-  if (v <= slow) {
-    b.vx = b.vy = 0;
-    p.grippy = 0;
-  } else {
-    b.vx -= (b.vx / v) * slow;
-    b.vy -= (b.vy / v) * slow;
-  }
+  const k = v <= slow ? 1 : slow / v;
+  if (k === 1) p.grippy = 0;
+  applyImpulse(b, -vx * k * b.mass, -vy * k * b.mass, b.x, b.y);
+  if (rug) applyImpulse(rug, vx * k * b.mass, vy * k * b.mass, b.x, b.y);
 }
 
 // --- Standing on things ----------------------------------------------------
@@ -180,6 +183,13 @@ function applyFriction(w: World, driving: Set<number>): void {
   // What each platform carries presses it on to the floor.
   const load = w.bodies.map((b) => b.mass);
   for (const b of w.bodies) if (isLoose(b) && b.support >= 0) load[b.support] += b.mass;
+
+  // A pull moves a rug and everyone on it alike, however many there are.
+  for (const b of w.bodies) {
+    if ((b.pullX === 0 && b.pullY === 0) || !isLoose(b) || b.mass === 0 || b.support === AIR) continue;
+    b.vx += (b.pullX * DT * load[b.id]) / b.mass;
+    b.vy += (b.pullY * DT * load[b.id]) / b.mass;
+  }
 
   const byBody = new Map<number, Player>();
   for (const p of w.players) byBody.set(p.body, p);

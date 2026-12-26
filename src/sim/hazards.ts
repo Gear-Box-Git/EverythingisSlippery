@@ -32,11 +32,14 @@ export function launch(
   return b;
 }
 
-/** The runaway floor polisher. It mops a stripe across the room at depth `y` and bowls everyone over. */
-export function runawayPolisher(w: World, y = w.floor.depth / 2, leftToRight = true, speed = 3.4): Body {
-  const a = { x: -1.2, y };
-  const b = { x: w.floor.width + 1.2, y };
-  return launch(w, 'polisher', leftToRight ? a : b, leftToRight ? b : a, speed);
+/** The runaway floor polisher. It mops a stripe from `from` to `to` and bowls over everyone in its path. */
+export function runawayPolisher(
+  w: World,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  speed = 3.4,
+): Body {
+  return launch(w, 'polisher', from, to, speed);
 }
 
 /** Puts the only grippy sock in the building on this player, and takes it off anyone else. */

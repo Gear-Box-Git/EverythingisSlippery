@@ -1,7 +1,7 @@
 import { applyImpulse, closestPoint, closing, contains, girth, invMass, isLoose } from './collide';
 import { KINDS } from './kinds';
 import { TAU, atan2, clamp, cos, len, sin, wrapAngle } from './math';
-import { BUTTER, DT, FLOP, GRAB, GRIPPY, HONEY_FLING_SPEED, JET, RIDE, SHOVE, SHUFFLE, Surface } from './tuning';
+import { BUTTER, DT, FLOP, GRAB, GRIPPY, HONEY_FLING_SPEED, JET, PUSH, RIDE, SHOVE, SHUFFLE, Surface } from './tuning';
 import { dismount, freeSpot, moverOf, seatInReach, mount, settleMass, stow, topItem, basketInReach } from './ride';
 import { AIR, type Body, Button, FLOOR, type Input, type Player, Pose, type World } from './world';
 
@@ -48,14 +48,14 @@ export function controlPlayer(w: World, index: number, input: Input): number {
   const wish = pushing ? atan2(input.y, input.x) : p.facing;
 
   updatePose(w, index, held, pressed, wish);
-  if (isDown(p)) return -1;
+  if (isDown(p)) return pushing && crawl(w, p, b, cos(wish), sin(wish)) ? b.id : -1;
 
   // Turn fast towards a new direction, and slowly when nearly there, for fine aim.
   const off = wrapAngle(wish - p.facing);
   const rate = clamp(Math.abs(off) * 9, 1.2, p.charge >= 0 ? 9 : 14) * DT;
   p.facing = wrapAngle(p.facing + clamp(off, -rate, rate));
 
-  if (spray(w, index, held)) {
+  if (spray(w, index, held, pressed)) {
     updateGrab(w, index, held, pressed);
     return -1;
   }
@@ -81,9 +81,10 @@ function shuffle(w: World, p: Player, b: Body, dx: number, dy: number, mag: numb
   const rug = under === 'platform' ? w.bodies[b.support] : null;
   const floor = under === 'platform' ? Surface.Wax : under === Surface.Wax && p.butter > 0 ? Surface.Butter : under;
   const ride = p.riding >= 0;
-  const accel = (rug ? SHUFFLE.rugAccel : SHUFFLE.accel[floor]) * mag * DT * (ride ? RIDE.scoot : 1);
-  const top = (rug ? SHUFFLE.rugTopSpeed : SHUFFLE.topSpeed[floor]) * mag * (ride ? RIDE.scootSpeed : 1);
-  const bend = (rug ? SHUFFLE.rugBend : SHUFFLE.bend[floor]) * mag * DT * (ride ? RIDE.lean : 1);
+  const cart = !ride && p.gripping >= 0 && KINDS[w.bodies[p.gripping].kind].steers ? w.bodies[p.gripping] : null;
+  const accel = (rug ? SHUFFLE.rugAccel : SHUFFLE.accel[floor]) * mag * DT * (ride ? RIDE.scoot : cart ? PUSH.accel : 1);
+  const top = (rug ? SHUFFLE.rugTopSpeed : SHUFFLE.topSpeed[floor]) * mag * (ride ? RIDE.scootSpeed : cart ? PUSH.topSpeed : 1);
+  const bend = (rug ? SHUFFLE.rugBend : SHUFFLE.bend[floor]) * mag * DT * (ride ? RIDE.lean : cart ? PUSH.bend : 1);
 
   // Feet work against whatever they stand on.
   const baseX = rug ? rug.vx - rug.spin * (b.y - rug.y) : 0;
@@ -123,6 +124,7 @@ function shuffle(w: World, p: Player, b: Body, dx: number, dy: number, mag: numb
   const jy = (ny - vy) * b.mass;
   applyImpulse(b, jx, jy, b.x, b.y);
   if (rug) applyImpulse(rug, -jx, -jy, b.x, b.y);
+  if (cart) applyImpulse(cart, (nx - vx) * cart.mass, (ny - vy) * cart.mass, cart.x, cart.y);
   return driving;
 }
 
@@ -274,13 +276,17 @@ function placeInFront(w: World, b: Body, item: Body, ax: number, ay: number, z: 
 }
 
 /** Holding shove with a fire extinguisher sprays it: a jet one way, and you the other. */
-function spray(w: World, index: number, held: number): boolean {
+function spray(w: World, index: number, held: number, pressed: number): boolean {
   const p = w.players[index];
   if (p.carrying < 0 || !(held & Button.Shove)) return false;
   const item = w.bodies[p.carrying];
   const jet = KINDS[item.kind].jet;
-  // A press that began as a spray never turns into a throw. Let go first.
-  if (!jet || item.fuel <= 0) return p.charge < 0 && item.fuel < 0;
+  if (!jet) return false;
+  if (item.fuel <= 0) {
+    // Empty: the press that emptied it does nothing more, and the next one winds up a throw.
+    if (pressed & Button.Shove) item.fuel = 0;
+    return item.fuel < 0;
+  }
   p.charge = -1;
   item.fuel--;
   if (item.fuel === 0) item.fuel = -1;
@@ -408,7 +414,7 @@ function updateGrab(w: World, index: number, held: number, pressed: number): voi
     p.grippy = 1;
     p.grabLocked = true;
     w.events.push({ type: 'pickup', player: index });
-  } else if (best.kind !== 'player' && best.mass > 0 && best.mass <= GRAB.carryMass) {
+  } else if (best.kind !== 'player' && !KINDS[best.kind].flat && best.mass > 0 && best.mass <= GRAB.carryMass) {
     const basket = p.riding >= 0 ? basketInReach(w, p) : null;
     if (basket) {
       stow(w, best, basket, index);
@@ -523,6 +529,15 @@ function startGettingUp(w: World, index: number): void {
   // Full height straight away, so nothing can slide over someone who is half up.
   bodyOf(w, p).h = KINDS.player.h;
   w.events.push({ type: 'getup', player: index });
+}
+
+/** Wriggles out from under something, so that nobody can get stuck there. */
+function crawl(w: World, p: Player, b: Body, dx: number, dy: number): boolean {
+  if (p.pose === Pose.GettingUp || p.poseTicks < FLOP.minTicks || b.support === AIR) return false;
+  if (len(b.vx, b.vy) > FLOP.crawlSpeed + 0.05 || hasHeadroom(w, b)) return false;
+  b.vx = dx * FLOP.crawlSpeed;
+  b.vy = dy * FLOP.crawlSpeed;
+  return true;
 }
 
 /** You can't stand up while part of you is still under a table. */
