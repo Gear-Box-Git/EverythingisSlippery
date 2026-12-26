@@ -7,12 +7,15 @@ import {
   give,
   invInertia,
   invMass,
+  isLoose,
   isMoving,
+  girth,
 } from './collide';
 import { KINDS } from './kinds';
 import { clamp, len } from './math';
 import { controlPlayer, followHands, gripPoint, knockOver, updateSocks } from './moves';
-import { BOUNCE, DT, FLOP, FRICTION, GRAB, GRAVITY, RUG_FRICTION, SOCK, SPILL_SPEED, Surface } from './tuning';
+import { catchInBasket, followRide, loseItem, moverOf, pushTrolley, riderOf, steerWheels } from './ride';
+import { BOUNCE, CLIMB_SPEED, DT, FLOP, FRICTION, GRAB, GRAVITY, GRIPPY, RIDE, RUG_FRICTION, SOCK, SPILL_SPEED, Surface } from './tuning';
 import { AIR, type Body, FLOOR, type Input, NO_INPUT, type Player, Pose, type World } from './world';
 
 const SOLVER_PASSES = 8;
@@ -27,30 +30,80 @@ export function stepWorld(w: World, inputs: readonly Input[]): void {
 
   const driving = new Set<number>();
   w.players.forEach((p, i) => {
-    if (controlPlayer(w, i, inputs[i] ?? NO_INPUT)) driving.add(p.body);
+    const mover = controlPlayer(w, i, inputs[i] ?? NO_INPUT);
+    if (mover >= 0) driving.add(mover);
+    brakeOnSock(w, p);
+    pushTrolley(w, i);
   });
 
-  const platforms = w.bodies.filter((b) => b.alive && b.heldBy < 0 && KINDS[b.kind].platformGrip);
-  for (const b of w.bodies) if (b.alive && b.heldBy < 0 && b.mass > 0) findSupport(platforms, b);
+  const platforms = w.bodies.filter((b) => isLoose(b) && KINDS[b.kind].platformGrip);
+  for (const b of w.bodies) if (isLoose(b) && b.mass > 0) {
+      findSupport(platforms, b);
+      steerWheels(b);
+    }
   applyFriction(w, driving);
   solve(w);
 
   const before = w.players.map((p) => ({ x: w.bodies[p.body].x, y: w.bodies[p.body].y }));
   for (const b of w.bodies) {
-    if (!b.alive || b.heldBy >= 0 || b.mass === 0) continue;
+    if (KINDS[b.kind].driven && b.alive) drive(w, b);
+    if (!isLoose(b) || b.mass === 0) continue;
     if (b.ignoreTicks > 0 && --b.ignoreTicks === 0) b.ignore = -1;
     b.x += b.vx * DT;
     b.y += b.vy * DT;
     b.angle += b.spin * DT;
     fall(w, platforms, b);
+    keepInRoom(w, b);
   }
+  for (const p of w.players) if (w.bodies[p.body].alive) keepGrip(w, p);
+  followRide(w);
   w.players.forEach((p, i) => {
     const b = w.bodies[p.body];
     if (!b.alive) return;
-    keepGrip(w, p);
     followHands(w, p);
     updateSocks(w, i, len(b.x - before[i].x, b.y - before[i].y));
   });
+}
+
+/** Moves something that drives itself. */
+function drive(w: World, b: Body): void {
+  b.x += b.vx * DT;
+  b.y += b.vy * DT;
+  const mop = KINDS[b.kind].cleans;
+  if (mop) w.floor.clean(b.x, b.y, mop);
+  if (b.leaves > 0 && --b.leaves === 0) {
+    b.alive = false;
+    b.vx = b.vy = 0;
+  }
+}
+
+/** The last word against being squeezed out through a wall. */
+function keepInRoom(w: World, b: Body): void {
+  const slack = 0.15;
+  const r = Math.min(b.hx, b.hy) - slack;
+  const x = clamp(b.x, r, w.floor.width - r);
+  const y = clamp(b.y, r, w.floor.depth - r);
+  if (x !== b.x) b.vx = 0;
+  if (y !== b.y) b.vy = 0;
+  b.x = x;
+  b.y = y;
+}
+
+/** The grippy sock gives one proper stop, then it is worn out. */
+function brakeOnSock(w: World, p: Player): void {
+  if (p.grippy !== 2) return;
+  const b = moverOf(w, p);
+  if (b.support === AIR) return;
+  // On a rug it grips the rug, not the floor.
+  const rug = b.support >= 0 ? w.bodies[b.support] : null;
+  const vx = b.vx - (rug ? rug.vx - rug.spin * (b.y - rug.y) : 0);
+  const vy = b.vy - (rug ? rug.vy + rug.spin * (b.x - rug.x) : 0);
+  const v = len(vx, vy);
+  const slow = GRIPPY.brake * DT;
+  const k = v <= slow ? 1 : slow / v;
+  if (k === 1) p.grippy = 0;
+  applyImpulse(b, -vx * k * b.mass, -vy * k * b.mass, b.x, b.y);
+  if (rug) applyImpulse(rug, vx * k * b.mass, vy * k * b.mass, b.x, b.y);
 }
 
 // --- Standing on things ----------------------------------------------------
@@ -82,6 +135,7 @@ function fall(w: World, platforms: Body[], b: Body): void {
   if (b.support !== AIR) return;
   b.vz -= GRAVITY * DT;
   b.z += b.vz * DT;
+  if (catchInBasket(w, b)) return;
   const ground = groundUnder(platforms, b);
   const top = ground ? ground.z + ground.h : 0;
   if (b.z > top) return;
@@ -128,23 +182,29 @@ function floorFriction(w: World, b: Body): number {
 function applyFriction(w: World, driving: Set<number>): void {
   // What each platform carries presses it on to the floor.
   const load = w.bodies.map((b) => b.mass);
-  for (const b of w.bodies) if (b.alive && b.support >= 0 && b.heldBy < 0) load[b.support] += b.mass;
+  for (const b of w.bodies) if (isLoose(b) && b.support >= 0) load[b.support] += b.mass;
+
+  // A pull moves a rug and everyone on it alike, however many there are.
+  for (const b of w.bodies) {
+    if ((b.pullX === 0 && b.pullY === 0) || !isLoose(b) || b.mass === 0 || b.support === AIR) continue;
+    b.vx += (b.pullX * DT * load[b.id]) / b.mass;
+    b.vy += (b.pullY * DT * load[b.id]) / b.mass;
+  }
 
   const byBody = new Map<number, Player>();
   for (const p of w.players) byBody.set(p.body, p);
 
   // First the floor slows things down, then platforms and their riders settle together.
   for (const b of w.bodies) {
-    if (!b.alive || b.mass === 0 || b.heldBy >= 0 || b.support !== FLOOR || !isMoving(b)) continue;
+    if (!isLoose(b) || b.mass === 0 || b.support !== FLOOR || !isMoving(b) || driving.has(b.id)) continue;
     let mu: number;
     const p = byBody.get(b.id);
     if (p) {
-      if (driving.has(b.id)) continue;
       const under = w.floor.at(b.x, b.y);
       mu = FRICTION[under === Surface.Wax && p.butter > 0 ? Surface.Butter : under];
       mu += (2 - p.socks) * SOCK.bareFriction;
       if (p.pose === Pose.Flop || p.pose === Pose.Tumble) mu *= FLOP.frictionScale;
-    } else mu = floorFriction(w, b);
+    } else mu = floorFriction(w, b) * (KINDS[b.kind].rolls ?? 1);
     const slow = (mu * GRAVITY * DT * load[b.id]) / b.mass;
     const v = len(b.vx, b.vy);
     if (v <= slow) b.vx = b.vy = 0;
@@ -158,7 +218,7 @@ function applyFriction(w: World, driving: Set<number>): void {
   }
 
   for (const b of w.bodies) {
-    if (!b.alive || b.mass === 0 || b.heldBy >= 0 || b.support < 0 || driving.has(b.id)) continue;
+    if (!isLoose(b) || b.mass === 0 || b.support < 0 || driving.has(b.id)) continue;
     const base = w.bodies[b.support];
     const slip = byBody.get(b.id)?.pose === Pose.Flop ? FLOP.frictionScale : 1;
     const vx = b.vx - (base.vx - base.spin * (b.y - base.y));
@@ -183,10 +243,10 @@ function solve(w: World): void {
   const bodies = w.bodies;
   for (let i = 0; i < bodies.length; i++) {
     const a = bodies[i];
-    if (!a.alive || a.heldBy >= 0) continue;
+    if (!isLoose(a)) continue;
     for (let k = i + 1; k < bodies.length; k++) {
       const b = bodies[k];
-      if (!b.alive || b.heldBy >= 0 || (a.mass === 0 && b.mass === 0)) continue;
+      if (!isLoose(b) || (a.mass === 0 && b.mass === 0)) continue;
       if (!isMoving(a) && !isMoving(b)) continue;
       if (a.ignore === b.id || b.ignore === a.id || a.support === b.id || b.support === a.id) continue;
       if (a.kind === 'player' && b.kind === 'player' && slidesThroughLegs(w, a, b)) continue;
@@ -240,9 +300,14 @@ function solve(w: World): void {
 function hit(w: World, b: Body, by: Body, speed: number): void {
   if (!b.alive) return;
   if (KINDS[b.kind].spill && speed > SPILL_SPEED) burst(w, b);
+  const felt = speed * Math.sqrt(by.mass === 0 ? 1 : by.mass / (b.mass + by.mass));
+  if (KINDS[b.kind].seat !== undefined) {
+    if (felt > RIDE.loseItemSpeed) loseItem(w, b);
+    const rider = riderOf(w, b.id);
+    if (rider >= 0 && (felt > RIDE.throwOutSpeed || KINDS[by.kind].bowls)) knockOver(w, rider);
+  }
   if (b.kind !== 'player') return;
-  const share = by.mass === 0 ? 1 : by.mass / (b.mass + by.mass);
-  if (speed * Math.sqrt(share) > FLOP.knockSpeed)
+  if (felt > FLOP.knockSpeed || KINDS[by.kind].bowls)
     knockOver(
       w,
       w.players.findIndex((p) => p.body === b.id),
@@ -275,7 +340,7 @@ function gripDamping(t: Body): number {
 
 /** Hanging on to a wall stops you, and loose furniture settles into moving with you. */
 function steadyGrip(w: World, p: Player): void {
-  const b = w.bodies[p.body];
+  const b = moverOf(w, p);
   const t = w.bodies[p.gripping];
   const g = gripPoint(w, p);
   const vx = closing(t, b, 1, 0, g.x, g.y);
@@ -291,7 +356,7 @@ function steadyGrip(w: World, p: Player): void {
 
 /** Arms work like a rope: they can't get longer. */
 function pullGrip(w: World, p: Player): void {
-  const b = w.bodies[p.body];
+  const b = moverOf(w, p);
   const t = w.bodies[p.gripping];
   const g = gripPoint(w, p);
   const dx = b.x - g.x;
@@ -310,18 +375,25 @@ function pullGrip(w: World, p: Player): void {
 
 function keepGrip(w: World, p: Player): void {
   if (p.gripping < 0) return;
-  const b = w.bodies[p.body];
+  const b = moverOf(w, p);
   const t = w.bodies[p.gripping];
   // Pull in close, except round a post or hand in hand, where the length makes the swing.
-  if (t.kind !== 'player' && !KINDS[t.kind].post) {
-    p.gripLength = Math.max(b.r + 0.12, p.gripLength - GRAB.pullIn * DT);
+  if (KINDS[t.kind].flat) {
+    // Haul yourself back on to a rug by its fringe.
+    p.gripLength -= CLIMB_SPEED * DT;
+    if (p.gripLength <= 0) {
+      climbOn(w, p, b, t);
+      return;
+    }
+  } else if (t.kind !== 'player' && !KINDS[t.kind].post) {
+    p.gripLength = Math.max(girth(b) + 0.12, p.gripLength - GRAB.pullIn * DT);
   }
   const g = gripPoint(w, p);
   const dx = b.x - g.x;
   const dy = b.y - g.y;
   const d = len(dx, dy);
   // Take up the slack on the way in, so a swing starts at your closest and keeps all your speed.
-  if (KINDS[t.kind].post) p.gripLength = Math.max(b.r + t.r + 0.1, Math.min(p.gripLength, d));
+  if (KINDS[t.kind].post) p.gripLength = Math.max(girth(b) + t.r + 0.1, Math.min(p.gripLength, d));
   if (d <= p.gripLength) return;
   if (KINDS[t.kind].post) {
     // Follow the curve exactly, or a long swing would lose speed for no visible reason.
@@ -335,4 +407,18 @@ function keepGrip(w: World, p: Player): void {
   b.y -= dy * fix * invMass(b);
   t.x += dx * fix * invMass(t);
   t.y += dy * fix * invMass(t);
+}
+
+function climbOn(w: World, p: Player, b: Body, rug: Body): void {
+  const g = gripPoint(w, p);
+  const d = len(rug.x - g.x, rug.y - g.y);
+  if (d > 0) {
+    b.x = g.x + ((rug.x - g.x) / d) * 0.12;
+    b.y = g.y + ((rug.y - g.y) / d) * 0.12;
+  }
+  b.vx = rug.vx;
+  b.vy = rug.vy;
+  p.gripping = -1;
+  p.grabLocked = true;
+  w.events.push({ type: 'climb', player: w.players.indexOf(p) });
 }

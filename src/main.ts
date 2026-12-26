@@ -58,6 +58,7 @@ function frame(now: number): void {
   const passed = Math.min(100, Math.max(0, now - last));
   last = now;
   behind += passed;
+  view.stage.keepUp(passed / 1000);
   join();
   while (behind >= STEP) {
     tick();
