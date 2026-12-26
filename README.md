@@ -77,4 +77,12 @@ differs plays the round again from the start. The server prints a line when that
 happens, and it always means a bug: something in a mode depends on more than the
 world and the controls.
 
+To check a server, near or far: `npx tsx tools/online/smoke.ts wss://address`. To play
+every mode between real browsers and compare the results: `npx tsx tools/online/check.ts`.
+
+**Hosting.** The rooms run in two places without changes. On Cloudflare, `npm run build`
+and then `npx wrangler deploy` puts everything online (`server/cloudflare.ts`,
+`wrangler.jsonc`). Anywhere else, use the `Dockerfile`. Run only one copy of it, because
+a room lives in the memory of one program.
+
 A page built somewhere else can point at a server with `VITE_GAME_SERVER=wss://...`.
