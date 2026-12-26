@@ -1,11 +1,14 @@
-import { type Device, KEYBOARDS } from '../input/devices';
+import { type Device, KEYBOARDS, devices as allDevices } from '../input/devices';
 import { Choose } from '../ui/screens/choose';
 import { Final } from '../ui/screens/final';
 import { PickMode } from '../ui/screens/pickMode';
 import { Play } from '../ui/screens/play';
 import { SettingsPanel } from '../ui/screens/settings';
+import { NotePanel, OnlinePanel } from '../ui/screens/online';
+import { type Room, resumeRoom } from '../net';
 import { Title } from '../ui/screens/title';
 import type { App } from './app';
+import { OnlineParty, type OnlineSession } from './onlineParty';
 import { LocalSession } from './localSession';
 import { MIX, planRounds } from './match';
 import { LocalParty, type Party } from './party';
@@ -23,7 +26,24 @@ export class Game {
   open(q: URLSearchParams): void {
     const id = q.get('mode');
     if (id && MODES.some((m) => m.mode.id === id)) this.quick(id, Number(q.get('players')) || 3, Number(q.get('rounds')) || 1);
-    else this.title();
+    else {
+      this.title();
+      // Someone who refreshed the page goes back to their seat. A link can carry a room's code.
+      void resumeRoom().then((room) => {
+        if (room) this.enter(room);
+        else if (q.get('join')) this.app.openPanel(new OnlinePanel(this.app, (r) => this.enter(r), q.get('join')!));
+      });
+    }
+  }
+
+  private enter(room: Room): void {
+    const first = this.app.device;
+    const party = new OnlineParty(room, first, allDevices().filter((d) => d !== first));
+    party.onEnd = (reason) => {
+      this.title();
+      this.app.openPanel(new NotePanel(this.app, reason));
+    };
+    this.choose(party);
   }
 
   private quick(id: string, players: number, rounds = 1): void {
@@ -31,7 +51,6 @@ export class Game {
     const session = new LocalSession(seats, { rounds: Array<string>(rounds).fill(id), seed: newSeed() });
     this.play(session, seats.map((_, i) => KEYBOARDS[i] ?? null), {
       again: () => this.quick(id, players, rounds),
-      change: null,
       quit: () => this.title(),
     });
   }
@@ -41,7 +60,7 @@ export class Game {
       () =>
         new Title(this.app, {
           play: () => this.choose(this.sofa()),
-          online: () => {},
+          online: () => this.app.openPanel(new OnlinePanel(this.app, (room) => this.enter(room))),
           learn: () => this.learn(KEYBOARDS[0]),
           practice: () => this.solo('practice', KEYBOARDS[0]),
           settings: () => this.app.openPanel(new SettingsPanel(this.app)),
@@ -56,7 +75,7 @@ export class Game {
   /** A lesson or free practice, for one. */
   private solo(id: string, d: Device): void {
     const session = new LocalSession([{ name: 'Yellow', look: 0, here: true }], { rounds: [id], seed: newSeed() });
-    this.play(session, [d], { again: null, change: null, quit: () => this.title() });
+    this.play(session, [d], { quit: () => this.title() });
   }
 
   private sofa(): LocalParty {
@@ -79,12 +98,12 @@ export class Game {
           },
           next: () => (party.code ? party.start() : this.pickMode(party)),
           learn: (d) => this.learn(d),
+          game: () => this.pickMode(party),
         }),
     );
     party.onStart = (session) =>
-      this.play(session, party.seats.map((s) => s.device), {
-        again: party.host ? () => party.start() : null,
-        change: party.host ? () => this.pickMode(party) : null,
+      this.play(session, session.online ? (session as OnlineSession).devices : party.seats.map((s) => s.device), {
+        party,
         quit: () => {
           party.close();
           this.title();
@@ -109,7 +128,7 @@ export class Game {
     );
   }
 
-  private play(session: Session, devices: (Device | null)[], go: { again: (() => void) | null; change: (() => void) | null; quit(): void }): void {
+  private play(session: Session, devices: readonly (Device | null)[], go: { party?: Party; again?: () => void; quit(): void }): void {
     const quit = () => {
       session.leave();
       go.quit();
@@ -122,16 +141,21 @@ export class Game {
           devices,
           quit,
           playMatch: () => this.choose(this.sofa()),
-          done: (board) =>
+          done: (board) => {
+            const { party } = go;
+            const host = !party || party.host;
+            party?.finish();
             this.app.show(
               () =>
                 new Final(this.app, session, board, {
-                  again: go.again,
-                  change: go.change,
+                  again: host ? (go.again ?? (() => party?.start())) : null,
+                  change: !party ? null : host ? () => this.pickMode(party) : () => this.choose(party),
+                  changeText: host ? 'Choose another game' : 'Back to the room',
                   menu: quit,
-                  wait: go.again ? '' : 'The host can start another match.',
+                  wait: host ? '' : 'The host can start another match.',
                 }),
-            ),
+            );
+          },
         }),
     );
   }

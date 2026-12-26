@@ -1,4 +1,4 @@
-import { Presses, devices, isPad, startPressed } from '../input/devices';
+import { type Device, KEYBOARDS, Presses, devices, isPad, startPressed } from '../input/devices';
 import { pick } from '../ui/dom';
 import { focusFirst, moveFocus } from '../ui/nav';
 import type { Panel, Screen } from '../ui/screen';
@@ -15,6 +15,8 @@ export class App {
   private last = performance.now();
   /** Set while a player types or picks a key, so that nothing moves. */
   busy = false;
+  /** What was pressed last, to know who is asking. */
+  device: Device = KEYBOARDS[0];
 
   constructor(readonly audio: Audio) {
     addEventListener('keydown', (e) => {
@@ -94,6 +96,7 @@ export class App {
     if (this.busy) return;
     for (const d of devices())
       for (const p of this.presses.read(d, now)) {
+        this.device = d;
         if (!this.panelOpen && this.screen?.press?.(d, p)) continue;
         if (!this.inMenu) continue;
         if (p === 'left' || p === 'right' || p === 'up' || p === 'down') {
