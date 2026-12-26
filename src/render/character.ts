@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { gripPoint } from '../sim/moves';
 import { type Body, type Player, Pose, type World } from '../sim/world';
-import type { Look } from './looks';
+import type { Look, Outfit } from './looks';
 import { canvasTexture, gloss, mesh } from './materials';
 
 /**
@@ -154,7 +154,10 @@ export class Character {
   private readonly lastV = new V();
   private readonly push = new V();
 
-  constructor(readonly look: Look) {
+  constructor(
+    readonly look: Look,
+    readonly outfit: Outfit = 'waiter',
+  ) {
     const skin = gloss(look.skin, 0.3, 0.7);
     this.socked = new THREE.MeshPhysicalMaterial({ map: legTexture(look), roughness: 0.45, clearcoat: 0.3 });
     this.bare = skin;

@@ -30,7 +30,8 @@ Everything that decides the feel is in `src/sim/tuning.ts`.
 ## Adding things
 
 **A prop:** add a row to `src/sim/kinds.ts` (size, weight, what it spills), then a
-model in `src/render/props.ts`. TypeScript complains until both exist.
+model in the file for its room in `src/render/props`. TypeScript complains until both exist.
+Run `npm run dev` and open `/gallery.html` to see every model, character and room by itself.
 
 **A map:** add a `GameMap` in `src/maps`, and give its `theme` a room in `src/render`.
 Sim `x` runs left to right, `y` runs towards the camera, `z` is height.

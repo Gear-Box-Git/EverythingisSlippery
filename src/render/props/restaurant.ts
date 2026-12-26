@@ -1,24 +1,9 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import type { Kind } from '../sim/kinds';
-import type { Body } from '../sim/world';
-import { canvasTexture, gloss, mesh, metal } from './materials';
+import type { Body } from '../../sim/world';
+import { Ball, Cylinder, Pill, Ring, box, canvasTexture, gloss, group, lathe, mesh, metal } from '../materials';
+import type { Builder } from './builder';
 
-/**
- * Models for everything in src/sim/kinds.ts, built from code. Each stands on
- * y = 0. The simulation's x is the model's x, and its y is the model's z.
- */
-type Builder = (b: Body) => THREE.Object3D;
-
-const { SphereGeometry: Ball, CylinderGeometry: Cylinder, TorusGeometry: Ring, CapsuleGeometry: Pill } = THREE;
-const box = (x: number, y: number, z: number, r = 0.03) => new RoundedBoxGeometry(x, y, z, 3, r);
-const group = (...parts: THREE.Object3D[]) => (parts.length ? new THREE.Group().add(...parts) : new THREE.Group());
-const lathe = (points: [number, number][], segments = 32) =>
-  new THREE.LatheGeometry(
-    points.map(([x, y]) => new THREE.Vector2(x, y)),
-    segments,
-  );
-
+/** Models for the restaurant, and the things that turn up in every room. */
 const WOOD = 0x8a3f22;
 
 function plateModel(): THREE.Group {
@@ -369,7 +354,7 @@ const counterModel: Builder = (b) =>
     mesh(box(b.hx * 2 + 0.08, 0.06, b.hy * 2 + 0.08, 0.02), metal(), 0, b.h - 0.03, 0),
   );
 
-const MODELS: Record<Exclude<Kind, 'player' | 'wall'>, Builder> = {
+export const restaurantProps = {
   counter: counterModel,
   sink: sinkModel,
   column: columnModel,
@@ -386,8 +371,4 @@ const MODELS: Record<Exclude<Kind, 'player' | 'wall'>, Builder> = {
   butterDish: butterDishModel,
   soap: soapModel,
   honeyJar: honeyJarModel,
-};
-
-/** Players and walls have their own files. */
-export const modelFor = (b: Body): THREE.Object3D | null =>
-  b.kind === 'player' || b.kind === 'wall' ? null : MODELS[b.kind](b);
+} satisfies Record<string, Builder>;

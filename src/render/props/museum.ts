@@ -1,0 +1,17 @@
+import { box, gloss, group, mesh } from '../materials';
+import type { Builder } from './builder';
+
+const block: Builder = (b) => group(mesh(box(b.hx * 2, b.h, b.hy * 2), gloss(0xff00ff), 0, b.h / 2, 0));
+
+export const museumProps = {
+  pillar: block,
+  plinth: block,
+  goldenDuck: block,
+  vase: block,
+  bust: block,
+  armour: block,
+  glassCase: block,
+  bench: block,
+  ropePost: block,
+  laserPost: block,
+} satisfies Record<string, Builder>;
