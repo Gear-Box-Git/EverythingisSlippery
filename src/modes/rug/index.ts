@@ -6,7 +6,7 @@ import { dropCarried } from '../../sim/moves';
 import { giveGrippySock, runawayPolisher } from '../../sim/hazards';
 import { random } from '../../sim/random';
 import { DT, GRAVITY, RUG_FRICTION, Surface, TICK_RATE } from '../../sim/tuning';
-import { type Body, FLOOR, Pose, type World, addBody } from '../../sim/world';
+import { AIR, type Body, FLOOR, Pose, type World, addBody } from '../../sim/world';
 import type { GameMode } from '../mode';
 import { cue } from './cues';
 import { Phase, stateOf } from './state';
@@ -328,7 +328,9 @@ function lobbyEvents(w: World): void {
   if (s.clock === EVENTS.roomService) {
     cue(w, 'rug-lift', LIFTS[0], -1, 0, 1);
     roll(cart, LIFTS[0], 0.75, EVENTS.cartSpeed, PI / 2 + (random(w) - 0.5) * 0.3);
+    // The butter flies ahead of the cart and bursts in the way of the rug.
     roll(butter, LIFTS[0], 1.6, EVENTS.cartSpeed * 1.1, PI / 2 + (random(w) - 0.5) * 0.3);
+    Object.assign(butter, { z: 0.9, vz: 2.6, support: AIR });
   }
   if (s.clock === EVENTS.luggage) {
     cue(w, 'rug-lift', LIFTS[1], -1, 0, 2);
@@ -337,10 +339,10 @@ function lobbyEvents(w: World): void {
     );
   }
   if (s.clock === EVENTS.polisher) {
-    // Right down the middle, against the traffic.
-    cue(w, 'polisher', w.floor.width, -1);
-    const y = 3.4 + random(w) * 1.2;
-    runawayPolisher(w, { x: w.floor.width + 0.8, y: y + 2.4 }, { x: -0.8, y });
+    // In from the front, across the middle of the rug's way, and home by lift.
+    const x = 3.7 + random(w) * 0.8;
+    cue(w, 'polisher', x, -1, w.floor.depth);
+    runawayPolisher(w, { x, y: w.floor.depth + 0.8 }, { x: LIFTS[1], y: -0.8 });
   }
   if (s.clock === EVENTS.bubbles) {
     cue(w, 'rug-foam', FOUNTAIN.x);
