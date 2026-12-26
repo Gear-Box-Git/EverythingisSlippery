@@ -10,6 +10,7 @@ function waiter(dishes: number) {
   const tray = addBody(o.w, 'tray', o.b.x, o.b.y);
   tray.heldBy = 0;
   o.p.carrying = tray.id;
+  o.b.mass += tray.mass;
   for (let i = 0; i < dishes; i++) stackOn(o.w, 0, addBody(o.w, 'burger', o.b.x, o.b.y));
   return { ...o, tray };
 }
