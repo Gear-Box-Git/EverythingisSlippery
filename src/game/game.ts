@@ -4,6 +4,7 @@ import { Final } from '../ui/screens/final';
 import { PickMode } from '../ui/screens/pickMode';
 import { Play } from '../ui/screens/play';
 import { SettingsPanel } from '../ui/screens/settings';
+import { LOOKS } from '../render/looks';
 import { NotePanel, OnlinePanel } from '../ui/screens/online';
 import { type Room, resumeRoom } from '../net';
 import { Title } from '../ui/screens/title';
@@ -11,10 +12,11 @@ import type { App } from './app';
 import { OnlineParty, type OnlineSession } from './onlineParty';
 import { LocalSession } from './localSession';
 import { MIX, planRounds } from './match';
-import { LocalParty, type Party } from './party';
+import { LocalParty, type Party, type PartySeat } from './party';
 import { MODES } from './registry';
 import type { Session } from './session';
 
+const LESSON = 'office';
 const newSeed = () => 1 + Math.floor(Math.random() * 2 ** 30);
 const mixable = () => MIX.filter((id) => MODES.some((m) => m.mode.id === id));
 
@@ -61,21 +63,20 @@ export class Game {
         new Title(this.app, {
           play: () => this.choose(this.sofa()),
           online: () => this.app.openPanel(new OnlinePanel(this.app, (room) => this.enter(room))),
-          learn: () => this.learn(KEYBOARDS[0]),
-          practice: () => this.solo('practice', KEYBOARDS[0]),
+          learn: () => this.solo(LESSON),
+          practice: () => this.solo('practice'),
           settings: () => this.app.openPanel(new SettingsPanel(this.app)),
         }),
     );
   }
 
-  private learn(d: Device): void {
-    this.solo(MODES.some((m) => m.mode.id === 'office') ? 'office' : 'practice', d);
-  }
-
-  /** A lesson or free practice, for one. */
-  private solo(id: string, d: Device): void {
-    const session = new LocalSession([{ name: 'Yellow', look: 0, here: true }], { rounds: [id], seed: newSeed() });
-    this.play(session, [d], { quit: () => this.title() });
+  /** A lesson or free practice, for whoever has joined, or for one. */
+  private solo(id: string, seats: readonly Pick<PartySeat, 'name' | 'look' | 'device'>[] = [{ name: LOOKS[0].name, look: 0, device: this.app.device }]): void {
+    const session = new LocalSession(
+      seats.map(({ name, look }) => ({ name, look, here: true })),
+      { rounds: [id], seed: newSeed() },
+    );
+    this.play(session, seats.map((s) => s.device), { quit: () => this.title() });
   }
 
   private sofa(): LocalParty {
@@ -97,7 +98,7 @@ export class Game {
             this.title();
           },
           next: () => (party.code ? party.start() : this.pickMode(party)),
-          learn: (d) => this.learn(d),
+          learn: () => this.solo(LESSON, party.seats),
           game: () => this.pickMode(party),
         }),
     );
