@@ -52,8 +52,12 @@ export const tutorialState = (w: World) => w.mode as unknown as TutorialState;
 const LISTS = ['playing', 'done', 'armed', 'hold', 'fromX', 'fromY', 'floors', 'miss', 'skip'] as const;
 
 export const tutorial: GameMode = {
-  id: 'tutorial',
+  id: 'office',
   name: 'First day at the office',
+  kind: 'lesson',
+  tagline: 'Seven quick lessons in getting about without grip.',
+  rules: [],
+  minPlayers: 1,
   map: office,
   setup(w) {
     Object.assign(w.mode, { lesson: 0, ticks: 0, passed: -1, first: -1, finished: 0 });
@@ -86,6 +90,20 @@ export const tutorial: GameMode = {
     if (s.first >= 0) s.first++;
     const everyone = s.playing.includes(1) && s.playing.every((p, i) => !p || s.done[i]);
     if (everyone || s.first > GRACE_TICKS || s.skip.some((t) => t >= SKIP_TICKS)) s.passed = 0;
+  },
+  result(w) {
+    if (!tutorialState(w).finished) return null;
+    return { scores: w.players.map(() => 0), headline: 'You are now qualified to walk to work' };
+  },
+  timeLeft: () => null,
+  status(w, i) {
+    const s = tutorialState(w);
+    if (!s.playing[i]) return 'Not started';
+    if (s.finished || s.done[i]) return 'Done it';
+    if (s.lesson !== Lesson.Floors) return 'Having a go';
+    let n = 0;
+    for (let bits = s.floors[i]; bits; bits >>= 1) n += bits & 1;
+    return `${n} of 4 floors`;
   },
 };
 
