@@ -23,6 +23,9 @@ export interface Room {
   light: RoomLight;
   /** For fittings that move or flicker. */
   update?(time: number, dt: number): void;
+  /** Doors that a mode can drive: 0 is shut, 1 is open, and null leaves them to themselves. */
+  doors?: { open: number | null }[];
+  lift?: { open: number | null | undefined };
 }
 
 export const DAYLIGHT: RoomLight = {

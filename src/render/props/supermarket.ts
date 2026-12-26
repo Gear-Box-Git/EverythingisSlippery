@@ -459,52 +459,69 @@ export function priceRail(length: number, y: number, z: number, side: 1 | -1, se
   return out;
 }
 
+/** Shelves stand between the aisles, so they are drawn lower than they are for bumping into: people behind stay in view. */
+const SHELF_TOP = 1.2;
+const SHELF_END_TOP = 1.3;
+
 function shelfModel(b: Body): THREE.Group {
   const w = b.hx * 2;
-  // Shelves in one row match, even though the stock on them does not.
+  const top = Math.min(b.h, SHELF_TOP);
+  // Shelves in one row match, and the next row has another colour.
   const alongX = Math.abs(Math.cos(b.angle)) > 0.5;
-  const base = pick([RED, BLUE, TEAL], Math.round((alongX ? b.y : b.x) * 2));
+  const base = [TEAL, RED, BLUE][Math.round((alongX ? b.y : b.x) / 4.6) % 3];
   const white = gloss(0xfff8ec);
   const g = group(
     mesh(new THREE.BoxGeometry(w, 0.13, b.hy * 2 - 0.02), gloss(base), 0, 0.065, 0),
-    mesh(new THREE.BoxGeometry(w, b.h - 0.13, 0.04), white, 0, (b.h + 0.13) / 2 - 0.03, 0),
-    mesh(new THREE.BoxGeometry(w + 0.01, 0.05, 0.075), gloss(base), 0, b.h - 0.02, 0),
+    mesh(new THREE.BoxGeometry(w, top - 0.13, 0.04), white, 0, (top + 0.13) / 2 - 0.02, 0),
+    mesh(new THREE.BoxGeometry(w + 0.01, 0.05, 0.1), gloss(base), 0, top - 0.025, 0),
   );
-  const step = (b.h - 0.15) / 3;
-  for (let level = 0; level < 3; level++) {
+  const levels = 2;
+  const step = (top - 0.15) / levels;
+  // A long shelf is made of bays, with a post between them, so the stock starts afresh in each.
+  const bays = Math.max(1, Math.round(w / 2.2));
+  const bay = w / bays;
+  for (let level = 0; level < levels; level++) {
     const y = 0.15 + level * step;
-    // Each shelf is a little less deep than the one under it, so the camera sees them all.
+    // The upper shelf is a little less deep, so the camera sees both.
     const deep = b.hy - level * 0.03;
     g.add(mesh(new THREE.BoxGeometry(w, 0.03, deep * 2 - 0.02), white, 0, y, 0));
     for (const side of [1, -1] as const) {
       const seed = b.id * 31.7 + level * 7.1 + side * 3;
       g.add(...priceRail(w, y - 0.01, side * (deep - 0.005), side, seed));
-      g.add(...stockRow(-b.hx + 0.03, b.hx - 0.03, y + 0.015, side * (deep - 0.045), step - 0.08, side, seed));
+      for (let i = 0; i < bays; i++) {
+        const left = -b.hx + i * bay;
+        g.add(...stockRow(left + 0.03, left + bay - 0.03, y + 0.015, side * (deep - 0.045), step - 0.1, side, seed + i * 53.9));
+      }
     }
   }
-  for (const x of [-1, 1]) g.add(mesh(new THREE.BoxGeometry(0.03, b.h - 0.13, 0.12), white, x * (b.hx - 0.015), (b.h + 0.13) / 2 - 0.03, 0));
+  for (let i = 0; i <= bays; i++) {
+    const x = THREE.MathUtils.clamp(-b.hx + i * bay, -b.hx + 0.02, b.hx - 0.02);
+    g.add(mesh(new THREE.BoxGeometry(0.04, top - 0.15, b.hy * 1.1), white, x, (top + 0.13) / 2 - 0.03, 0));
+    g.add(mesh(new THREE.BoxGeometry(0.05, 0.05, b.hy * 1.1 + 0.01), gloss(base), x, top - 0.026, 0));
+  }
   return g;
 }
 
 function shelfEndModel(b: Body): THREE.Group {
   // Not every other one: a map often lists shelf, end, shelf, end.
   const colour = pick([RED, BLUE], b.id);
+  const h = Math.min(b.h, SHELF_END_TOP);
   const w = b.hx * 2;
   const d = b.hy * 2;
   const n = `n${(b.id % 9) + 1}`;
   const g = group(
-    mesh(box(w, b.h, d, 0.05), gloss(colour), 0, b.h / 2, 0),
+    mesh(box(w, h, d, 0.05), gloss(colour), 0, h / 2, 0),
     mesh(box(w + 0.03, 0.1, d + 0.03, 0.03), gloss(YELLOW), 0, 0.05, 0),
-    mesh(box(w + 0.02, 0.05, d + 0.02, 0.02), gloss(0xffffff), 0, b.h - 0.1, 0),
+    mesh(box(w + 0.02, 0.05, d + 0.02, 0.02), gloss(0xffffff), 0, h - 0.1, 0),
   );
   for (const side of [1, -1]) {
     const turn = (side * Math.PI) / 2;
     const x = side * (b.hx + 0.002);
     // The broad sides: the aisle number above an offer.
-    g.add(sticker(n, 0.46, 0.46, x, b.h - 0.42, 0, turn));
-    g.add(sticker(`burst${b.id % 3}`, Math.min(0.72, d * 0.55), Math.min(0.72, d * 0.55), x, 0.55, 0, turn));
+    g.add(sticker(n, 0.36, 0.36, x, h - 0.33, 0, turn));
+    g.add(sticker(`burst${b.id % 3}`, Math.min(0.6, d * 0.5), Math.min(0.6, d * 0.5), x, 0.45, 0, turn));
     // The number is on the narrow edge as well, because the camera often sees only that.
-    g.add(sticker(n, w * 0.86, w * 0.86, 0, b.h - 0.3, side * (b.hy + 0.002), side > 0 ? 0 : Math.PI));
+    g.add(sticker(n, w * 0.86, w * 0.86, 0, h - 0.27, side * (b.hy + 0.002), side > 0 ? 0 : Math.PI));
   }
   return g;
 }
@@ -528,14 +545,14 @@ function rod(a: Point, b: Point, r: number, sides = 4, material: THREE.Material 
  * the height of its bottom and `rim` that of its lowest edge. The half sizes
  * are those of the bottom, round the point `x` on the trolley's long axis.
  */
-export const TROLLEY_BASKET = { x: 0.02, floor: 0.4, rim: 0.78, hx: 0.34, hy: 0.21 } as const;
+export const TROLLEY_BASKET = { x: 0.025, floor: 0.4, rim: 0.78, hx: 0.41, hy: 0.26 } as const;
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** A point on the basket: u from back to front, v from side to side (-1 to 1), t from bottom to rim (0 to 1). */
 function onBasket(u: number, v: number, t: number): Point {
   const k = (u + 1) / 2;
-  const half = mix(mix(0.25, 0.32, t), mix(0.215, 0.275, t), k);
-  return [mix(mix(-0.35, -0.43, t), mix(0.38, 0.5, t), k), mix(mix(0.385, 0.86, t), mix(0.4, 0.78, t), k), v * half];
+  const half = mix(mix(0.285, 0.325, t), mix(0.265, 0.305, t), k);
+  return [mix(mix(-0.4, -0.44, t), mix(0.45, 0.505, t), k), mix(mix(0.385, 0.86, t), mix(0.4, 0.78, t), k), v * half];
 }
 
 /** One mesh made from a few still parts, to be drawn several times. */
@@ -592,11 +609,11 @@ function trolleyModel(b: Body): THREE.Group {
   const feet: Point[] = [];
   for (const v of [-1, 1]) {
     const back: Point = [-0.36, 0.175, v * 0.265];
-    const front: Point = [0.4, 0.175, v * 0.2];
+    const front: Point = [0.4, 0.175, v * 0.23];
     feet.push(back, front);
     g.add(
-      mesh(tube([onBasket(-1, v, 0.35), [-0.4, 0.4, v * 0.27], [-0.39, 0.22, v * 0.27], [-0.34, 0.185, v * 0.262], [0.05, 0.18, v * 0.23], front], 0.016, 20, 7), steel),
-      rod([0.1, 0.18, v * 0.226], onBasket(0.55, v, 0), 0.012, 6),
+      mesh(tube([onBasket(-1, v, 0.35), [-0.415, 0.4, v * 0.295], [-0.4, 0.22, v * 0.285], [-0.34, 0.185, v * 0.262], [0.05, 0.18, v * 0.25], front], 0.016, 20, 7), steel),
+      rod([0.1, 0.18, v * 0.248], onBasket(0.55, v, 0), 0.012, 6),
     );
     // Arms up to the handle.
     g.add(mesh(tube([onBasket(-0.9, v, 1), [-0.45, 0.9, v * 0.31], [-0.5, 0.93, v * 0.3]], 0.015, 8, 7), steel));
@@ -605,12 +622,12 @@ function trolleyModel(b: Body): THREE.Group {
     g.add(mesh(new Ball(0.032, 10, 8), plastic, ...onBasket(1, v, 1)));
   }
   line([-0.35, 0.18, -0.265], [-0.35, 0.18, 0.265], 0.012);
-  line([0.36, 0.18, -0.2], [0.36, 0.18, 0.2], 0.012);
+  line([0.36, 0.18, -0.23], [0.36, 0.18, 0.23], 0.012);
   g.add(mesh(new Cylinder(0.026, 0.026, 0.56, 12).rotateX(Math.PI / 2), plastic, -0.5, 0.93, 0));
 
   // The child seat, folded up against the back.
-  const flap = mesh(box(0.022, 0.23, 0.42, 0.01), plastic, -0.365, 0.72, 0);
-  flap.rotation.z = 0.17;
+  const flap = mesh(box(0.022, 0.23, 0.46, 0.01), plastic, -0.4, 0.72, 0);
+  flap.rotation.z = 0.085;
   g.add(flap);
   // The shop's name on the front.
   const plate = group(mesh(box(0.3, 0.13, 0.014, 0.006), gloss(YELLOW)), sticker('logo', 0.29, 0.115, 0, 0, 0.0085));
@@ -892,13 +909,48 @@ function crateModel(b: Body): THREE.Group {
 
 const tinLid = lathe([[0.087, 0.184], [0.091, 0.19], [0.09, 0.198], [0.083, 0.2], [0.08, 0.19], [0.066, 0.19], [0.06, 0.195], [0.054, 0.19], [0, 0.19]], 20);
 const tinFoot = lathe([[0, 0.002], [0.089, 0], [0.091, 0.01], [0.087, 0.016]], 20);
-const tinStripes = [0, 1, 2, 3, 4].map((i) => new Cylinder(0.087, 0.087, 0.0337, 20, 1, true).translate(0, 0.0158 + (i + 0.5) * 0.0337, 0));
+const tinStripe = new Cylinder(0.087, 0.087, 0.0337, 20, 1, true);
+
+/** Red, yellow and blue paint, white paint, and chrome. */
+const TIN_COLOURS = [0xf0382f, 0xf7b125, 0x2b7de8, 0xfff6e6, 0xe4e9ed];
+const CHROME = 4;
+let tin: THREE.MeshPhysicalMaterial | undefined;
+
+/** Paint and chrome in one material, picked by texture coordinates, so that a whole tin is one draw call. */
+function tinMaterial(): THREE.MeshPhysicalMaterial {
+  if (!tin) {
+    const swatches = (colour: (i: number) => string) => {
+      const t = canvasTexture(TIN_COLOURS.length * 8, 8, (c) => TIN_COLOURS.forEach((_, i) => ((c.fillStyle = colour(i)), c.fillRect(i * 8, 0, 8, 8))));
+      t.magFilter = t.minFilter = THREE.NearestFilter;
+      t.generateMipmaps = false;
+      return t;
+    };
+    // Red is the clear coat, green the roughness and blue the metal.
+    const finish = swatches((i) => (i === CHROME ? 'rgb(0,56,242)' : 'rgb(255,76,0)'));
+    finish.colorSpace = THREE.NoColorSpace;
+    tin = new THREE.MeshPhysicalMaterial({
+      map: swatches((i) => css(TIN_COLOURS[i])),
+      clearcoatMap: finish,
+      roughnessMap: finish,
+      metalnessMap: finish,
+      clearcoat: 0.8,
+      clearcoatRoughness: 0.2,
+      roughness: 1,
+      metalness: 1,
+    });
+  }
+  return tin;
+}
 
 function canModel(b: Body): THREE.Group {
-  const paint = gloss([0xf0382f, 0xf7b125, 0x2b7de8][b.id % 3], 0.3, 0.8);
-  const white = gloss(0xfff6e6, 0.3, 0.8);
-  const chrome = metal(0xe4e9ed, 0.22);
-  return group(mesh(tinLid, chrome), mesh(tinFoot, chrome), ...tinStripes.map((s, i) => mesh(s, i % 2 ? white : paint)));
+  const part = (shape: THREE.BufferGeometry, swatch: number, y = 0) => {
+    const g = shape.clone();
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (swatch + 0.5) / TIN_COLOURS.length, 0.5);
+    return mesh(g, tinMaterial(), 0, y, 0);
+  };
+  const stripes = [0, 1, 2, 3, 4].map((i) => part(tinStripe, i % 2 ? 3 : b.id % 3, 0.0158 + (i + 0.5) * 0.0337));
+  return group(part(tinLid, CHROME), part(tinFoot, CHROME), ...stripes);
 }
 
 function cerealModel(b: Body): THREE.Group {

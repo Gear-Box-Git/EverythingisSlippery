@@ -28,33 +28,41 @@ const RED = gloss(0xc71d38, 0.5, 0.2);
 const LIFT = { width: 1.5, height: 2.12 };
 const ARCH = { width: 2.2, spring: 1.72 };
 
+export interface LobbyRoom extends Room {
+  /** The lift doors, left to right. 0 is shut and 1 is open; null leaves a door to its own timing. */
+  doors: { open: number | null }[];
+}
+
 /** Where things stand along the back wall. The desk belongs in front of `reception`, with room for someone behind it. */
 export function lobbyLayout(width: number) {
-  const lift = width * 0.6;
-  return { reception: width * 0.24, clock: width * 0.47, lifts: [lift, lift + Math.min(2.7, width * 0.17)], picture: width * 0.9 };
+  // At 16 m the lifts are at 8.6 and 11.0, where the map lets things out of them.
+  const first = width * 0.5375;
+  return { reception: width * 0.25, clock: width * 0.434, lifts: [first, first + width * 0.15], picture: width * 0.9 };
 }
 
 /** Walls, floor and fittings of the lobby. Nothing here can be bumped into. */
-export function buildLobby(width: number, depth: number): Room {
+export function buildLobby(width: number, depth: number): LobbyRoom {
   const object = new THREE.Group();
   const at = lobbyLayout(width);
   const updates: ((time: number, dt: number) => void)[] = [];
 
   const back = wall(width, at.lifts.map((x) => ({ x: x - width / 2, width: LIFT.width, height: LIFT.height })), 0.24);
   back.position.set(width / 2, 0, 0);
-  const rack = keyRack(Math.min(3.6, width * 0.25));
+  const rack = keyRack(Math.min(3.6, width * 0.2));
   rack.position.set(at.reception, 0, 0);
   const clock = bigClock();
   clock.object.position.set(at.clock, 1.98, 0);
+  clock.object.scale.setScalar(Math.min(1, width / 16));
   updates.push(clock.update);
   object.add(back, rack, clock.object);
+  const doors: LobbyRoom['doors'] = at.lifts.map(() => ({ open: null }));
   at.lifts.forEach((x, i) => {
-    const l = lift(i);
+    const l = lift(i, doors[i]);
     l.object.position.x = x;
     object.add(l.object);
     updates.push(l.update);
   });
-  const lampsAt = [at.reception - rack.userData.half - 0.45, at.reception + rack.userData.half + 0.45, (at.lifts[0] + at.lifts[1]) / 2, at.lifts[1] + LIFT.width / 2 + 0.55];
+  const lampsAt = [at.reception - rack.userData.half - 0.35, at.reception + rack.userData.half + 0.35, at.lifts[1] + LIFT.width / 2 + 0.55];
   for (const x of lampsAt) object.add(place(wallLamp(), x, 1.72, 0));
   const art = picture();
   object.add(place(art, Math.max(at.picture, at.lifts[1] + 2.05), 1.85, 0));
@@ -81,6 +89,7 @@ export function buildLobby(width: number, depth: number): Room {
   object.add(waxFloor(width, depth, { a: '#fff0de', b: '#f98db2', grout: 'rgba(150,50,80,.16)' }), kerb(width, depth, 0x5a1a34));
   return {
     object,
+    doors,
     background: DUSK,
     light: GLAMOUR,
     update: (time, dt) => updates.forEach((u) => u(time, dt)),
@@ -210,7 +219,7 @@ const sunset = new THREE.MeshStandardMaterial({ color: 0xffc999, emissive: 0xff9
 const smooth = (t: number) => THREE.MathUtils.smoothstep(t, 0, 1);
 
 /** Two gold doors, and a dial that shows which floor it is on. They open when the needle points at the lobby. */
-function lift(index: number): Fitting {
+function lift(index: number, driven: LobbyRoom['doors'][number]): Fitting {
   const { width: w, height: h } = LIFT;
   const g = new THREE.Group();
   // Inside: a small velvet room behind the wall.
@@ -281,18 +290,25 @@ function lift(index: number): Fitting {
   g.add(dial);
 
   const stops = index ? [0, 0, 2, 5, 3, 6, 4, 1] : [3, 6, 4, 1, 0, 0, 2, 5];
-  const update = (time: number) => {
+  let shown = stops[0];
+  let open = 0;
+  const update = (time: number, dt: number) => {
     const t = (time / 2.4) % stops.length;
     const i = Math.floor(t);
     const next = stops[(i + 1) % stops.length];
-    const floor = stops[i] + (next - stops[i]) * smooth((t - i) * 1.35 - 0.2);
-    needle.rotation.z = Math.PI / 2 - (0.25 + (floor / 6) * (Math.PI - 0.5));
+    // A driven lift waits at the lobby. The needle hurries there, and back to its own rounds afterwards.
+    const floor = driven.open === null ? stops[i] + (next - stops[i]) * smooth((t - i) * 1.35 - 0.2) : 0;
+    shown += (floor - shown) * Math.min(1, dt * 12);
+    needle.rotation.z = Math.PI / 2 - (0.25 + (shown / 6) * (Math.PI - 0.5));
     // At the lobby for one whole step: open, wait, close.
-    const open = stops[i] === 0 && next === 0 ? smooth((t - i) * 4) * smooth((1 - (t - i)) * 4) : 0;
+    const own = stops[i] === 0 && next === 0 ? smooth((t - i) * 4) * smooth((1 - (t - i)) * 4) : 0;
+    const wanted = driven.open === null ? own : THREE.MathUtils.clamp(driven.open, 0, 1);
+    // The mode sets the pace, but a door that changes hands must not jump.
+    open += THREE.MathUtils.clamp(wanted - open, -dt * 5, dt * 5);
     for (const door of doors) door.scale.x = 1 - open * 0.86;
     lamp.emissiveIntensity = 0.3 + open * 0.5;
   };
-  update(0);
+  update(0, 0);
   return { object: g, update };
 }
 

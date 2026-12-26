@@ -36,10 +36,12 @@ function velvet(color: number): THREE.MeshPhysicalMaterial {
 // ---------------------------------------------------------------- fountain
 
 /** Where the water is in the fountain: its height, and the inside radius of the basin. */
-export const FOUNTAIN_WATER = { height: 0.35, radius: 1.22 } as const;
+export const FOUNTAIN_WATER = { height: 0.42, radius: 1.22 } as const;
 
 const JETS = 8;
-const JET_LANDS = 0.98;
+/** The jets fall close to the stem, because someone may be upside down in the water 0.95 m from the middle. */
+const JET_LANDS = 0.6;
+const JET_STARTS = 0.4;
 const BOWL_Y = 1.24;
 const waterTime = { value: 0 };
 
@@ -103,7 +105,7 @@ function jets(): THREE.BufferGeometry {
     const points: [number, number, number][] = [];
     for (let i = 0; i <= 8; i++) {
       const t = i / 8;
-      const r = 0.5 + (JET_LANDS - 0.5) * t;
+      const r = JET_STARTS + (JET_LANDS - JET_STARTS) * Math.sqrt(t) * (1.25 - 0.25 * t);
       // Up a little, over the edge, then down into the pool.
       points.push([Math.cos(a) * r, BOWL_Y + 0.72 * t - (0.72 + BOWL_Y - FOUNTAIN_WATER.height + 0.03) * t * t, Math.sin(a) * r]);
     }
@@ -118,14 +120,14 @@ function fountainModel(): THREE.Group {
     // The basin is open inside, so that people can fall in.
     mesh(lathe([[1.36, 0], [1.46, 0.02], [1.47, 0.1], [1.41, 0.15], [1.4, 0.36], [1.45, 0.42]], 72), rose),
     mesh(lathe([[1.4, 0.4], [1.49, 0.43], [1.51, 0.49], [1.48, 0.545], [1.4, 0.56], [1.29, 0.55], [1.25, 0.51], [1.235, 0.44], [1.23, 0.3]], 72), MARBLE),
-    mesh(lathe([[1.232, 0.42], [1.225, 0.1], [1.15, 0.045], [0, 0.04]], 56), gloss(0x3fb4f2, 0.3)),
+    mesh(lathe([[1.229, 0.48], [1.225, 0.1], [1.15, 0.045], [0, 0.04]], 56), gloss(0x3fb4f2, 0.3)),
     // The stem and the upper bowl.
-    mesh(lathe([[0.36, 0.04], [0.36, 0.38], [0.33, 0.43], [0.2, 0.47], [0.14, 0.56], [0.12, 0.8], [0.15, 0.97], [0.2, 1.02]], 32), MARBLE),
-    mesh(lathe([[0.12, 1.0], [0.3, 1.04], [0.52, 1.14], [0.61, 1.22], [0.62, 1.265], [0.58, 1.285], [0.54, 1.25], [0.4, 1.16], [0, 1.14]], 48), MARBLE),
+    mesh(lathe([[0.32, 0.04], [0.32, 0.46], [0.29, 0.51], [0.18, 0.55], [0.13, 0.63], [0.12, 0.8], [0.15, 0.97], [0.2, 1.02]], 32), MARBLE),
+    mesh(lathe([[0.12, 1.0], [0.26, 1.04], [0.43, 1.14], [0.5, 1.22], [0.51, 1.265], [0.475, 1.285], [0.44, 1.25], [0.34, 1.16], [0, 1.14]], 48), MARBLE),
     mesh(lathe([[0.17, 1.14], [0.16, 1.27], [0.09, 1.31], [0.07, 1.36], [0, 1.36]], 24), MARBLE),
     mesh(new Ball(0.13, 24, 16), GOLD, 0, 1.46, 0),
   );
-  for (const [r, y] of [[1.415, 0.385], [0.36, 0.41], [0.145, 0.98]]) {
+  for (const [r, y] of [[1.415, 0.385], [0.32, 0.49], [0.145, 0.98]]) {
     const band = mesh(new Ring(r, 0.017, 8, r > 1 ? 72 : 32), GOLD, 0, y, 0);
     band.rotation.x = Math.PI / 2;
     g.add(band);
@@ -139,7 +141,7 @@ function fountainModel(): THREE.Group {
   }
   for (let i = 0; i < JETS; i++) {
     const a = ((i + 0.5) / JETS) * Math.PI * 2;
-    g.add(mesh(new Ball(0.045, 8, 6), GOLD, Math.cos(a) * 0.5, BOWL_Y - 0.01, Math.sin(a) * 0.5));
+    g.add(mesh(new Ball(0.045, 8, 6), GOLD, Math.cos(a) * JET_STARTS, BOWL_Y - 0.01, Math.sin(a) * JET_STARTS));
   }
 
   const surface = (r: number, y: number, rings: number) => {
@@ -147,7 +149,7 @@ function fountainModel(): THREE.Group {
     m.castShadow = false;
     return m;
   };
-  g.add(surface(FOUNTAIN_WATER.radius + 0.006, FOUNTAIN_WATER.height, 14), surface(0.55, BOWL_Y - 0.01, 5));
+  g.add(surface(FOUNTAIN_WATER.radius + 0.006, FOUNTAIN_WATER.height, 14), surface(0.45, BOWL_Y - 0.01, 5));
   g.add(moving(mesh(jets(), jetWater), 'jets'));
 
   const each = 7;
@@ -162,7 +164,7 @@ function fountainModel(): THREE.Group {
       const life = 0.55 + hash(i) * 0.35;
       const t = (time / life + hash(i + 90)) % 1;
       const way = hash(i + 40) * Math.PI * 2;
-      const far = (0.05 + 0.13 * hash(i + 60)) * (0.3 + t);
+      const far = (0.04 + 0.1 * hash(i + 60)) * (0.3 + t);
       const size = (0.022 + 0.032 * hash(i + 20)) * Math.min(1, 6 * (1 - t));
       o.position.set(
         Math.cos(a) * JET_LANDS + Math.cos(way) * far,
@@ -265,52 +267,40 @@ function receptionDeskModel(b: Body): THREE.Group {
 // ---------------------------------------------------------------- luggage
 
 /** Things on the luggage cart stand at this height. */
-export const CART_DECK = 0.25;
+export const CART_DECK = 0.3;
 
 function luggageCartModel(b: Body): THREE.Group {
   const { hx, hy, h } = b;
   const g = group(
-    mesh(box(hx * 2, 0.07, hy * 2, 0.035), GOLD, 0, 0.19, 0),
+    mesh(box(hx * 2, 0.07, hy * 2, 0.035), GOLD, 0, 0.235, 0),
     mesh(box(hx * 2 - 0.05, 0.05, hy * 2 - 0.05, 0.024), gloss(0xd9203a, 0.75, 0.05), 0, CART_DECK - 0.025, 0),
-    mesh(box(hx * 2 - 0.02, 0.05, hy * 2 - 0.02, 0.02), gloss(0xa81530, 0.5), 0, 0.15, 0),
+    mesh(box(hx * 2 - 0.02, 0.05, hy * 2 - 0.02, 0.02), gloss(0xa81530, 0.5), 0, 0.19, 0),
   );
-  const x = hx - 0.05;
-  const z = hy - 0.06;
-  const top = h - 0.045;
+  // The hoops stand as far apart as they can, and nothing hangs between them, so that someone can sit on the deck.
+  const x = hx - 0.04;
+  const z = hy - 0.03;
+  const top = h + 0.07;
   for (const side of [-1, 1]) {
     // One hoop in front and one behind, as on a birdcage.
-    g.add(
-      mesh(
-        tube(
-          [[-x, 0.2, side * z], [-x, 0.75, side * z], [-x + 0.02, 1.15, side * z], [-x + 0.17, top - 0.06, side * z * 0.8], [-x + 0.42, top, side * z * 0.7], [x - 0.42, top, side * z * 0.7], [x - 0.17, top - 0.06, side * z * 0.8], [x - 0.02, 1.15, side * z], [x, 0.75, side * z], [x, 0.2, side * z]],
-          0.024,
-          56,
-          8,
-        ),
-        GOLD,
-      ),
-    );
-    const bar = mesh(new Cylinder(0.018, 0.018, z * 1.4, 8), GOLD, side * (x - 0.42), top, 0);
+    const hoop = [[-x, 0.24], [-x, 0.8], [-x + 0.02, 1.2], [-x + 0.15, top - 0.08], [-x + 0.36, top], [x - 0.36, top], [x - 0.15, top - 0.08], [x - 0.02, 1.2], [x, 0.8], [x, 0.24]];
+    g.add(mesh(tube(hoop.map(([px, py]) => [px, py, side * z]), 0.024, 56, 8), GOLD));
+    const bar = mesh(new Cylinder(0.018, 0.018, z * 2, 8), GOLD, side * (x - 0.3), top - 0.012, 0);
     bar.rotation.x = Math.PI / 2;
-    const rail = mesh(new Cylinder(0.018, 0.018, z * 2, 8), GOLD, side * x, 0.72, 0);
+    const rail = mesh(new Cylinder(0.018, 0.018, z * 2, 8), GOLD, side * x, 0.76, 0);
     rail.rotation.x = Math.PI / 2;
     g.add(bar, rail);
     for (const end of [-1, 1]) {
       g.add(
         mesh(new Cylinder(0.04, 0.045, 0.05, 12), GOLD, end * x, CART_DECK + 0.015, side * z),
-        mesh(new Cylinder(0.02, 0.02, 0.07, 8), metal(), end * (hx - 0.12), 0.115, side * (hy - 0.1)),
+        mesh(new Cylinder(0.02, 0.02, 0.07, 8), metal(), end * (hx - 0.12), 0.15, side * (hy - 0.1)),
       );
-      const wheel = mesh(new Cylinder(0.065, 0.065, 0.05, 16), gloss(0x221a26, 0.4), end * (hx - 0.12), 0.065, side * (hy - 0.1));
-      const hub = mesh(new Cylinder(0.028, 0.028, 0.06, 10), GOLD, end * (hx - 0.12), 0.065, side * (hy - 0.1));
+      const wheel = mesh(new Cylinder(0.08, 0.08, 0.055, 16), gloss(0x221a26, 0.4), end * (hx - 0.12), 0.08, side * (hy - 0.1));
+      const hub = mesh(new Cylinder(0.034, 0.034, 0.065, 10), GOLD, end * (hx - 0.12), 0.08, side * (hy - 0.1));
       wheel.rotation.x = hub.rotation.x = Math.PI / 2;
       wheel.rotation.z = hub.rotation.z = end * side * 0.5;
-      g.add(wheel, hub);
+      g.add(wheel, hub, mesh(new Ball(0.04, 12, 8), GOLD, end * (x - 0.3), top + 0.01, side * z));
     }
   }
-  // A bar for coats down the middle, with a ball on top.
-  const coats = mesh(new Cylinder(0.016, 0.016, (x - 0.42) * 2, 8), GOLD, 0, top, 0);
-  coats.rotation.z = Math.PI / 2;
-  g.add(coats, mesh(new Ball(0.045, 14, 10), GOLD, 0, top + 0.02, 0));
   return g;
 }
 
