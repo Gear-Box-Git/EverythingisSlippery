@@ -5,9 +5,9 @@ import { Surface } from '../sim/tuning';
 import { AIR, type Body, type World } from '../sim/world';
 import { Character } from './character';
 import { Effects } from './effects';
-import { LOOKS } from './looks';
+import { LOOKS, OUTFIT_FOR, type Outfit } from './looks';
 import { modelFor } from './props';
-import { buildRestaurantRoom } from './restaurantRoom';
+import { type Room, buildRoom } from './rooms';
 import { SlideLine } from './slideLine';
 import { SpillView } from './spills';
 import { Stage } from './stage';
@@ -37,12 +37,16 @@ export class GameView {
   private before: Seen[] = [];
   private nextForecast = 0;
   private time = 0;
+  private readonly room: Room;
+  private readonly outfit: Outfit;
 
   constructor(canvas: HTMLCanvasElement, map: GameMap, w: World) {
-    this.stage = new Stage(canvas, map.width, map.depth);
+    this.room = buildRoom(map.theme, map.width, map.depth);
+    this.outfit = OUTFIT_FOR[map.theme];
+    this.stage = new Stage(canvas, map.width, map.depth, this.room.light);
     this.spills = new SpillView(w.floor);
-    this.stage.scene.background = new THREE.Color(0x3b1d2b);
-    this.stage.scene.add(buildRestaurantRoom(map.width, map.depth), this.spills.object, this.effects.object);
+    this.stage.scene.background = new THREE.Color(this.room.background);
+    this.stage.scene.add(this.room.object, this.spills.object, this.effects.object);
     this.remember(w);
   }
 
@@ -70,6 +74,7 @@ export class GameView {
   /** `blend` runs from 0 (the tick before) to 1 (this tick). `active` says which players get a line. */
   draw(w: World, blend: number, dt: number, active: (player: number) => boolean): void {
     this.time += dt;
+    this.room.update?.(this.time, dt);
     const at = (b: Body): Seen => {
       const o = this.before[b.id] ?? b;
       return {
@@ -92,6 +97,7 @@ export class GameView {
       const s = at(b);
       model.position.set(s.x, s.z, s.y);
       model.rotation.y = -(b.heldBy >= 0 ? b.angle : s.angle);
+      model.userData.animate?.(this.time, dt, Math.hypot(b.vx, b.vy));
       // Things in the air tumble a little, and land flat.
       const tip = b.support === AIR && b.heldBy < 0 && b.z > 0.12 ? Math.sin(this.time * 9 + b.id) * 0.5 : 0;
       model.rotation.x += (tip - model.rotation.x) * Math.min(1, dt * 14);
@@ -105,7 +111,7 @@ export class GameView {
 
     w.players.forEach((p, i) => {
       if (!this.characters[i]) {
-        this.characters[i] = new Character(LOOKS[i % LOOKS.length]);
+        this.characters[i] = new Character(LOOKS[i % LOOKS.length], this.outfit);
         this.lines[i] = new SlideLine(LOOKS[i % LOOKS.length].colour);
         this.stage.scene.add(this.characters[i].object, this.lines[i].object);
       }
