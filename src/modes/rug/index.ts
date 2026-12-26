@@ -74,16 +74,15 @@ function setup(w: World): void {
     on: none(),
     shover: none(),
     shovedAt: none(),
+    credited: none(),
     alone: -1,
     aloneTicks: 0,
-    cues: [],
   });
   startRide(w);
 }
 
 function step(w: World): void {
   const s = stateOf(w);
-  s.cues = [];
   if (s.phase === Phase.Over) return;
   s.clock++;
   s.since++;
@@ -151,7 +150,7 @@ function startRide(w: World): void {
     s.shover[i] = -1;
   });
   if (s.ride > 1) helpLast(w);
-  cue(w, 'rideStart', rug.x);
+  cue(w, 'rug-ride-start', rug.x, -1, rug.y, s.ride);
 }
 
 /** Whoever is alone in last place, and well behind, gets the grippy sock. */
@@ -231,8 +230,8 @@ function watchRug(w: World): void {
   w.players.forEach((p, i) => {
     const on = isOnRug(w, i);
     const x = w.bodies[p.body].x;
-    if (on && !s.on[i]) cue(w, 'climbedOn', x, i);
-    if (!on && s.on[i] && !s.out[i]) cue(w, 'fellOff', x, i);
+    if (on && !s.on[i]) cue(w, 'rug-climbed', x, i, w.bodies[p.body].y);
+    if (!on && s.on[i] && !s.out[i]) cue(w, 'rug-fell', x, i, w.bodies[p.body].y);
     s.on[i] = on ? 1 : 0;
     if (on) riders.push(i);
     else if (isHangingOn(w, i)) chasing++;
@@ -246,7 +245,7 @@ function watchRug(w: World): void {
   else s.aloneTicks = 0;
 
   const left = fountainIn(w);
-  if (left < 3.05 && left > 0 && s.since % 60 === 0) cue(w, 'tick', rug.x);
+  if (left < 3.05 && left > 0 && s.since % 60 === 0) cue(w, 'rug-tick', rug.x, -1, rug.y, Math.ceil(left));
 
   const allOut = s.out.every((o) => o > 0);
   if (rugGap(w) < 0.06 || s.since >= RUG.rideMost || s.aloneTicks >= RUG.aloneTicks || allOut) endRide(w, riders);
@@ -261,8 +260,8 @@ function endRide(w: World, riders: number[]): void {
   const rug = w.bodies[s.rug];
   rug.pullX = rug.pullY = 0;
   const x = rug.x;
-  if (riders.length === 1) cue(w, 'rideWon', x, riders[0]);
-  else cue(w, riders.length ? 'rideShared' : 'nobody', x);
+  if (riders.length === 1) cue(w, 'rug-ride-won', x, riders[0], rug.y, points);
+  else cue(w, riders.length ? 'rug-ride-shared' : 'rug-nobody', x, -1, rug.y, riders.length ? points : 0);
 }
 
 function award(w: World, player: number, points: number): void {
@@ -314,8 +313,10 @@ function dunk(w: World): void {
     b.y = f.y + sin(a) * f.r * 0.62;
     s.out[i] = 1;
     s.on[i] = 0;
-    cue(w, 'splash', b.x, i);
-    if (s.shover[i] >= 0 && s.clock - s.shovedAt[i] < DUNK.creditTicks) award(w, s.shover[i], POINTS.dunk);
+    const paid = s.shover[i] >= 0 && s.clock - s.shovedAt[i] < DUNK.creditTicks;
+    s.credited[i] = paid ? 1 : 0;
+    if (paid) award(w, s.shover[i], POINTS.dunk);
+    cue(w, 'rug-splash', b.x, i, b.y);
   }
 }
 
@@ -325,12 +326,12 @@ function lobbyEvents(w: World): void {
   const s = stateOf(w);
   const [cart, butter, ...cases] = [0, 1, 2, 3, 4].map((i) => w.bodies[s.cargo + i]);
   if (s.clock === EVENTS.roomService) {
-    cue(w, 'lift', LIFTS[0]);
+    cue(w, 'rug-lift', LIFTS[0], -1, 0, 1);
     roll(cart, LIFTS[0], 0.75, EVENTS.cartSpeed, PI / 2 + (random(w) - 0.5) * 0.3);
     roll(butter, LIFTS[0], 1.6, EVENTS.cartSpeed * 1.1, PI / 2 + (random(w) - 0.5) * 0.3);
   }
   if (s.clock === EVENTS.luggage) {
-    cue(w, 'lift', LIFTS[1]);
+    cue(w, 'rug-lift', LIFTS[1], -1, 0, 2);
     cases.forEach((b, i) =>
       roll(b, LIFTS[1] + (i - 1) * 0.7, 0.6, EVENTS.caseSpeed - i * 0.5, PI / 2 + 0.5 + (random(w) - 0.5) * 0.4),
     );
@@ -342,7 +343,7 @@ function lobbyEvents(w: World): void {
     runawayPolisher(w, { x: w.floor.width + 0.8, y: y + 2.4 }, { x: -0.8, y });
   }
   if (s.clock === EVENTS.bubbles) {
-    cue(w, 'foam', FOUNTAIN.x);
+    cue(w, 'rug-foam', FOUNTAIN.x);
     for (const [dx, dy] of [[-2.2, -1.4], [-2.6, 0.2], [-2.0, 1.6]])
       w.floor.splat(FOUNTAIN.x + dx, FOUNTAIN.y + dy, EVENTS.foamRadius, Surface.Suds, random(w) * 6);
   }

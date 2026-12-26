@@ -1,36 +1,37 @@
 import type { World } from '../../sim/world';
-import { stateOf } from './state';
+import { FOUNTAIN } from '../../maps/lobby';
 
 /** Moments that sound and pictures can react to. */
 export const CUES = [
-  'rideStart',
-  'fellOff',
-  'climbedOn',
-  'splash',
-  'rideWon',
-  'rideShared',
-  'nobody',
-  'tick',
-  'lift',
-  'foam',
+  'rug-ride-start',
+  'rug-fell',
+  'rug-climbed',
+  'rug-splash',
+  'rug-ride-won',
+  'rug-ride-shared',
+  'rug-nobody',
+  'rug-tick',
+  'rug-lift',
+  'rug-foam',
   'polisher',
 ] as const;
 export type CueName = (typeof CUES)[number];
 export interface Cue {
   name: CueName;
   x: number;
+  y: number;
   /** The player it is about, or -1. */
   player: number;
+  /** Points won, seconds left, or for a lift 1 for room service and 2 for luggage. */
+  value: number;
 }
 
-export function cue(w: World, name: CueName, x: number, player = -1): void {
-  stateOf(w).cues.push(CUES.indexOf(name), x, player);
+/** Announces a moment to sound and pictures, among the tick's other events. */
+export function cue(w: World, name: CueName, x: number, player = -1, y = FOUNTAIN.y, value = 0): void {
+  w.events.push({ type: 'cue', cue: name, player, x, y, value });
 }
 
-/** What happened in the last tick. */
+/** The mode's own moments in the last tick. */
 export function rugCues(w: World): Cue[] {
-  const list = stateOf(w).cues;
-  const out: Cue[] = [];
-  for (let i = 0; i < list.length; i += 3) out.push({ name: CUES[list[i]], x: list[i + 1], player: list[i + 2] });
-  return out;
+  return w.events.flatMap((e) => (e.type === 'cue' ? [{ name: e.cue as CueName, player: e.player, x: e.x, y: e.y, value: e.value }] : []));
 }
