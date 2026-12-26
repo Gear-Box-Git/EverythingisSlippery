@@ -16,4 +16,8 @@ export interface GameMode {
   setup(w: World): void;
   /** Called once per tick, straight after the slide simulation. */
   step(w: World, inputs: readonly Input[]): void;
+  /** True once the round is finished. A mode without it goes on until people leave. */
+  isOver?(w: World): boolean;
+  /** One number per player. Higher is better. */
+  scores?(w: World): number[];
 }
