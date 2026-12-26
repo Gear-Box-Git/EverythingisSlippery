@@ -50,7 +50,9 @@ export class Final implements Screen {
         ? 'Nobody won. Nobody lost.'
         : `${list(winners.map((i) => seats[i].name))} ${winners.length > 1 ? 'win' : 'wins'}`;
     // Ties stand level. A crew stands on one long step.
-    this.spots = this.order.map((i, k) => ({ x: STEP[k].x, height: team ? 0.5 : STEP[Math.min(places[i] - 1, STEP.length - 1)].height }));
+    // With two or four players the steps would sit to one side.
+    const middle = this.order.reduce((sum, _, k) => sum + STEP[k].x, 0) / this.order.length;
+    this.spots = this.order.map((i, k) => ({ x: STEP[k].x - middle, height: team ? 0.5 : STEP[Math.min(places[i] - 1, STEP.length - 1)].height }));
     this.show = new Showcase(app.canvas, 0x2fb5aa, { width: seats.length > 3 ? 9.6 : 7, look: 1.3, up: 0.12 });
 
     this.el = make(
@@ -101,8 +103,9 @@ export class Final implements Screen {
       this.landed++;
       this.app.audio.ui(k === 0 ? 'win' : 'place');
       if (this.landed === n) {
-        const { places, team, rounds } = this.board;
-        const lost = team && !rounds.some((r) => r.result.won);
+        const { places, team, rounds, totals } = this.board;
+        // Nothing to cheer about when the whole crew failed, or nobody scored at all.
+        const lost = team ? !rounds.some((r) => r.result.won) : totals.every((t) => t === 0);
         const last = Math.max(...places);
         this.order.forEach((i, at) => {
           const first = places[i] === 1 && !lost;
