@@ -115,6 +115,9 @@ export class Waiter {
   }
 }
 
+if (process.argv[1]?.endsWith('playtestRush.ts')) main();
+
+function main(): void {
 const [crowd = 4, rounds = 3, first = 1] = process.argv.slice(2).map(Number);
 const sum: Record<string, number> = {};
 const add = (k: string, n = 1) => (sum[k] = (sum[k] ?? 0) + n);
@@ -124,7 +127,7 @@ const scores: number[] = [];
 let ms = 0;
 for (let r = first; r < first + rounds; r++) {
   seed = 7 + r * 977;
-  const w = startMode(dinnerRush, crowd, { round: 0, seed: r, grippy: -1 });
+  const w = startMode(dinnerRush, crowd, { round: 0, seed: r, grippy: -1, countIn: 0 });
   const bots = w.players.map((_, i) => new Waiter(1 + ((i + r) % 5) * 2));
   let firstDrop = 0;
   while (!dinnerRush.result(w)) {
@@ -149,3 +152,4 @@ console.log(`\n${crowd} playing, per round:`);
 for (const [k, n] of Object.entries(sum)) console.log(`  ${k.padEnd(12)} ${(n / rounds).toFixed(1)}`);
 console.log(`  mean score ${mean(scores).toFixed(1)}; by pile size: ${Object.entries(byGreed).map(([g, s]) => `${g}: ${mean(s).toFixed(1)}`).join(', ')}`);
 console.log(`  one tick takes ${(ms / rounds / 5400).toFixed(3)} ms`);
+}
