@@ -69,7 +69,7 @@ export const FLOP = {
   minTicks: 24,
   getUpTicks: 60,
   /** Hitting something faster than this knocks you over. */
-  knockSpeed: 4.4,
+  knockSpeed: 3.7,
   tumbleTicks: 36,
   /** No second knock-down for this long after getting up. */
   safeTicks: 60,

@@ -7,6 +7,9 @@ export class Stage {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(30, 1, 1, 80);
 
+  private sharpness = 1;
+  private slow = 0;
+
   constructor(
     canvas: HTMLCanvasElement,
     private width: number,
@@ -43,7 +46,7 @@ export class Stage {
   resize(): void {
     const w = innerWidth;
     const h = innerHeight;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * this.sharpness);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -53,7 +56,7 @@ export class Stage {
   /** Backs the camera off until the whole floor and most of the back wall are in the picture. */
   private frameRoom(): void {
     const { width, depth, camera } = this;
-    const look = new THREE.Vector3(width / 2, 0.55, depth / 2 - 0.35);
+    const look = new THREE.Vector3(width / 2, 0.55, depth / 2 + 0.15);
     const from = new THREE.Vector3(0, 0.86, 1).normalize();
     const corners = [
       [-0.3, 0, depth + 0.4],
@@ -67,10 +70,20 @@ export class Stage {
       camera.updateMatrixWorld();
       const fits = corners.every((c) => {
         const p = c.clone().project(camera);
-        return Math.abs(p.x) < 0.99 && Math.abs(p.y) < 0.95;
+        // Leave the bottom edge free for the score cards.
+        return Math.abs(p.x) < 0.99 && p.y > -0.76 && p.y < 1.05;
       });
       if (fits) break;
     }
+  }
+
+  /** Draws fewer pixels on a computer that can't keep up. Smooth sliding matters more than sharp edges. */
+  keepUp(dt: number): void {
+    this.slow = Math.max(0, this.slow + (dt > 0.021 ? 1 : -0.5));
+    if (this.slow < 60 || this.sharpness <= 0.5) return;
+    this.sharpness -= 0.15;
+    this.slow = 0;
+    this.resize();
   }
 
   render(): void {
