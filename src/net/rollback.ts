@@ -19,6 +19,8 @@ export interface TickHooks {
 export const MAX_GUESS = 40;
 /** An event found by a replay counts as the same one if it was heard within this many ticks. */
 const SAME_EVENT = 10;
+/** Settled ticks older than this are too old to make a sound. */
+const NEWS_TICKS = 45;
 /** A replay that moves something further than this shows it at once instead of gliding. */
 const SNAP_METRES = 3;
 const GLIDE = 0.84;
@@ -125,7 +127,7 @@ export class Rollback {
       this.settled++;
       const left = this.logged - this.settled;
       // What the wrong guess missed. When catching up on a long gap, only the end of it is news.
-      if (left < SAME_EVENT) this.catchNewEvents(this.confirmed.events, this.settled);
+      if (left < NEWS_TICKS) this.catchNewEvents(this.confirmed.events, this.settled);
       // Old fingerprints are no use to anyone, and there could be hundreds.
       if (this.settled % CHECK_EVERY === 0 && left < CHECK_EVERY) this.onCheck?.(this.settled, hashWorld(this.confirmed));
       if (this.settled % 64 === 0 && outOfTime()) break;

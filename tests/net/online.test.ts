@@ -384,6 +384,21 @@ describe('things that once went wrong', () => {
     expect(host.room.mySeats.map((s) => [s.id, s.profile])).toEqual([[b.id, b.profile], [c.id, c.profile]]);
   });
 
+  it('keeps player numbers the same after someone has left a match', async () => {
+    const host = await net.join('new', GOOD);
+    const gone = await net.join(host.room.state.code, GOOD);
+    const last = await net.join(host.room.state.code, GOOD);
+    const ids = host.room.state.seats.map((s) => s.id);
+    gone.room.leave();
+    await net.run(500);
+    host.room.startRound(null, ids);
+    await net.run(3000);
+    expect(last.start!.seats.map((s) => s.id)).toEqual(ids);
+    expect(last.start!.play.here).toEqual([2]);
+    expect(last.start!.play.confirmed.players).toHaveLength(3);
+    await finish([host, last]);
+  });
+
   it('puts up with a connection that stalls and then sends everything at once', async () => {
     const host = await net.join('new', PERFECT);
     const guest = await net.join(host.room.state.code, PERFECT);

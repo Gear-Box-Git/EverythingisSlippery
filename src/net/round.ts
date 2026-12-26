@@ -125,15 +125,13 @@ export class OnlineRound {
     this.progress = done || behind < CATCHING_UP_TICKS ? 1 : r.settled / r.received;
     if (!done || this.ended || r.received === 0) return;
 
-    // After a pause, such as a hidden tab, what was measured before means nothing.
-    if (this.clock < 0 || passed > PAUSE_MS) this.setClock();
+    // At the start, and after a pause such as a hidden tab, what was measured before means nothing.
+    if (this.clock < r.settled || passed > PAUSE_MS) this.setClock();
     else {
       this.jumpIfLate();
       this.clock += passed * TICKS_PER_MS * this.rate();
     }
 
-    // The server went on without us, for example while the tab was hidden.
-    if (this.clock < r.settled) this.setClock();
     const furthest = r.settled + MAX_GUESS;
     this.waiting = this.clock > furthest + 1;
     if (this.waiting) this.clock = furthest + 1;
@@ -141,8 +139,8 @@ export class OnlineRound {
     const due = Math.floor(this.clock) - r.tick;
     for (let i = 0; i < due; i++) {
       this.sample(r.tick + INPUT_DELAY, read);
-      // A long gap would play a burst of old sounds.
-      r.advance(hooks, due > 15);
+      // After a pause this would play a burst of old sounds.
+      r.advance(hooks, passed > PAUSE_MS);
     }
     if (this.unsent.length >= TICKS_PER_MESSAGE) this.flush();
   }

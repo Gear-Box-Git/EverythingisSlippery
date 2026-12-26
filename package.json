@@ -12,7 +12,8 @@
     "playtest": "tsx tools/playtest.ts",
     "build:single": "npm run build && node tools/single-file.mjs",
     "build:server": "vite build --ssr server/node.ts --outDir dist-server",
-    "start": "node dist-server/node.js"
+    "start": "node dist-server/node.js",
+    "host": "npm run build && npm run build:server && npm start"
   },
   "dependencies": {
     "@fontsource/bowlby-one": "^6.0.0",
