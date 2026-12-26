@@ -45,8 +45,8 @@ export function flutedShaft(bottom: number, top: number, height: number, flutes 
 }
 
 function pillarModel(b: Body): THREE.Group {
-  // Cut short, so that it never hides anyone behind it.
-  const h = 1.66;
+  // Cut to the height of a player, so that a hat and a pair of brows still show over it.
+  const h = 1.35;
   const r = b.r;
   const wide = r * 1.86;
   const lift = 0.27;
@@ -622,7 +622,7 @@ function ropePostModel(b: Body): THREE.Group {
 // --- Lasers -----------------------------------------------------------------
 
 /** How high the beams run. The lenses on the posts sit at the same heights. */
-export const LASER_HEIGHTS: readonly number[] = [0.2, 0.5, 0.8];
+export const LASER_HEIGHTS: readonly number[] = [0.25, 0.55, 0.85];
 
 let lens: THREE.MeshStandardMaterial | undefined;
 

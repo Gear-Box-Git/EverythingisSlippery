@@ -86,8 +86,8 @@ export class Limbs {
   private static readonly v = new V();
   private static readonly t = new V();
 
-  /** Bends one limb from `a` to `b`, pulled towards `bend`. */
-  set(limb: number, a: THREE.Vector3, bend: THREE.Vector3, b: THREE.Vector3): void {
+  /** Bends one limb from `a` to `b`, pulled towards `bend`. `slim` thins it, for when it stretches. */
+  set(limb: number, a: THREE.Vector3, bend: THREE.Vector3, b: THREE.Vector3, slim = 1): void {
     const { u, v, t } = Limbs;
     const rows = this.rings.length;
     const pos = this.position.array;
@@ -106,7 +106,7 @@ export class Limbs {
       t.set(0, 0, 0).addScaledVector(a, -q).addScaledVector(bend, q - k).addScaledVector(b, k).normalize();
       u.addScaledVector(t, -u.dot(t)).normalize();
       v.crossVectors(t, u);
-      const radius = (this.thick * q + this.thin * k) * this.fat[limb][r];
+      const radius = (this.thick * q + this.thin * k) * this.fat[limb][r] * slim;
       for (let s = 0; s <= SIDES; s++, i += 3) {
         const c = COS[s];
         const d = SIN[s];

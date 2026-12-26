@@ -95,3 +95,31 @@ export function capShape(up: number, grow: number, tall = 1): THREE.LatheGeometr
   }
   return new THREE.LatheGeometry(points, 32);
 }
+
+/** How wide someone wedged into a basket is, `h` metres above their bottom: thin between the wires, and bulging out over the top. */
+function wedged(h: number, free: number): number {
+  const inside = 0.2 + 0.062 * Math.min(1, h / 0.38);
+  const k = Math.min(1, Math.max(0, (h - 0.44) / 0.16));
+  return Math.min(free, inside + (free - inside) * k * k * (3 - 2 * k));
+}
+/** Width in a basket compared with the usual width, at a height. */
+export const squeezeAt = (y: number) => (y > BOTTOM + 0.6 || y <= BOTTOM ? 1 : wedged(y - BOTTOM, girth(y)) / Math.max(0.01, girth(y)));
+
+/** A copy of part of the body (centred on CENTRE), squeezed into a basket. */
+export function squeezed(shape: THREE.BufferGeometry): THREE.BufferGeometry {
+  const g = shape.clone();
+  const p = g.attributes.position;
+  const n = g.attributes.normal;
+  for (let i = 0; i < p.count; i++) {
+    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+    const f = squeezeAt(y + CENTRE);
+    const slope = (squeezeAt(y + CENTRE + 0.005) - squeezeAt(y + CENTRE - 0.005)) / 0.01;
+    p.setXYZ(i, x * f, y, z * f);
+    const [nx, nz] = [n.getX(i) / f, n.getZ(i) / f];
+    const ny = n.getY(i) - slope * (x * nx + z * nz);
+    const d = Math.hypot(nx, ny, nz) || 1;
+    n.setXYZ(i, nx / d, ny / d, nz / d);
+  }
+  return g;
+}
+export const SEAT_LIFT = -BOTTOM;

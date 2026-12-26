@@ -476,8 +476,9 @@ export function checkoutBanner(width: number): THREE.Group {
   // It glows a little, so that it is just as pink on its shady side.
   const pink = new THREE.MeshPhysicalMaterial({ color: PINK, roughness: 0.38, clearcoat: 0.5, emissive: PINK, emissiveIntensity: 0.3 });
   const chrome = metal();
-  const low = 2.05;
-  const deep = 0.3;
+  // High enough for someone standing in a trolley with their hands up.
+  const low = 2.3;
+  const deep = 0.2;
   const g = group(
     mesh(box(deep, 0.75, width - 0.1, 0.03), pink, 0, low + 0.62, 0),
     mesh(new THREE.BoxGeometry(deep - 0.02, 0.25, width - 0.12), gloss(INK), 0, low + 0.125, 0),
@@ -502,10 +503,17 @@ export function checkoutBanner(width: number): THREE.Group {
     );
   }
   // From above and from the front it reads as a finish line too.
-  const top = mesh(strip(width - 0.12, deep - 0.05, 0.125).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), checked, 0, low + 0.997, 0);
-  const plate = group(mesh(box(1.5, 0.42, 0.06, 0.03), pink), printed('checkout', 1.36, 0.26, 0, 0.05, 0.032, true));
-  plate.add(mesh(strip(1.44, 0.09, 0.045), checked, 0, -0.145, 0.0315));
-  plate.position.set(0, low + 0.62, width / 2 + 0.09);
+  const top = mesh(strip(width - 0.12, deep - 0.03, 0.085).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), checked, 0, low + 0.997, 0);
+  // The game's camera looks along the banner and sees only its end, so that end carries a sign turned up to face it.
+  // It has flat colours, because the sun would glare on anything shiny at that angle.
+  const plate = group(
+    mesh(box(2.1, 0.62, 0.07, 0.03), pink),
+    mesh(new THREE.PlaneGeometry(2.03, 0.55), new THREE.MeshBasicMaterial({ color: PINK }), 0, 0, 0.0355, false),
+    printed('checkout', 1.96, 0.372, 0, 0.08, 0.037, true),
+    mesh(strip(2.03, 0.15, 0.075), new THREE.MeshBasicMaterial({ map: checks }), 0, -0.2, 0.0365, false),
+  );
+  plate.position.set(0, low + 0.72, width / 2 + 0.16);
+  plate.rotation.x = -0.6;
   const line = mesh(strip(width - 0.3, 0.6, 0.2).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), checked, 0, 0.006, 0);
   line.castShadow = false;
   g.add(top, plate, line);

@@ -14,6 +14,7 @@ export const MOODS = {
   whee: mood({ brow: -0.3, browLift: 0.05, eye: 1.1, pupil: 0.85, wide: 1.25, open: 1.15, smile: 0.6, teeth: 0.7 }),
   dizzy: mood({ brow: -0.35, browLift: 0.03, browSkew: 0.7, eye: 1.08, wide: 1.05, open: 0.12, smile: -0.1, squiggle: 1.3 }),
   sad: mood({ brow: -0.85, browLift: 0.01, lid: 0.24, pupil: 1.12, wide: 0.85, open: 0.05, smile: -1 }),
+  smug: mood({ brow: 0.2, browLift: 0.015, browSkew: 0.7, lid: 0.34, wide: 1.05, open: 0.16, smile: 0.95, teeth: 1 }),
   shout: mood({ brow: 0.6, browLift: -0.01, eye: 1.06, pupil: 0.8, wide: 1.15, open: 1.1, smile: 0.1, teeth: 0.8 }),
 } satisfies Record<string, Mood>;
 

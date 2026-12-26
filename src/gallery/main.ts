@@ -15,6 +15,7 @@ import { KINDS, type Kind } from '../sim/kinds';
 import { Surface } from '../sim/tuning';
 import { type Body, type World, addBody, addPlayer, createWorld } from '../sim/world';
 import { followHands } from '../sim/moves';
+import { followRide } from '../sim/ride';
 import { SETUPS, SHOWS } from './poses';
 
 /**
@@ -87,13 +88,26 @@ function stagePose(i: number, name: string): void {
   const prop = SETUPS[name]?.prop;
   if (!prop) return;
   const b = world.bodies[p.body];
-  const made = put(prop.kind, b.x + Math.cos(p.facing) * prop.ahead, b.y + Math.sin(p.facing) * prop.ahead);
+  const made = put(prop.kind, b.x + Math.cos(p.facing) * prop.ahead, b.y + Math.sin(p.facing) * prop.ahead, p.facing + (prop.angle ?? 0));
   if (!made) return;
   if (prop.how === 'carry') {
     p.carrying = made.b.id;
     made.b.heldBy = i;
-    carried.push({ player: i, ...made });
-  } else p.gripping = made.b.id;
+  } else if (prop.how === 'ride') {
+    p.riding = made.b.id;
+    b.inside = made.b.id;
+  } else if (prop.how === 'grip') p.gripping = made.b.id;
+  if (prop.how !== 'grip') carried.push({ player: i, ...made });
+  (SETUPS[name].load ?? []).forEach((kind, n) => {
+    const item = put(kind, b.x, b.y);
+    if (!item) return;
+    if (prop.how === 'ride') item.b.inside = made.b.id;
+    else {
+      item.b.heldBy = i;
+      item.b.stack = n + 1;
+    }
+    carried.push({ player: i, ...item });
+  });
 }
 
 if (theme) {
@@ -211,8 +225,9 @@ function draw(dt: number, skip = false): void {
     SETUPS[poses[i]]?.each({ w: world, p, b, c, t: time });
     c.update(world, p, b, b.x, b.y, b.z, p.facing, dt, time);
   });
+  followRide(world);
+  for (const p of world.players) followHands(world, p);
   for (const o of carried) {
-    followHands(world, world.players[o.player]);
     o.model.position.set(o.b.x, o.b.z, o.b.y);
     o.model.rotation.y = -o.b.angle;
   }
