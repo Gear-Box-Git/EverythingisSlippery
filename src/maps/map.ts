@@ -1,13 +1,16 @@
 import type { World } from '../sim/world';
 import { addBody, createWorld } from '../sim/world';
 
+/** Which room is drawn round a map: its walls, floor, light and the outfits people wear there. */
+export type Theme = 'restaurant' | 'supermarket' | 'museum' | 'lobby' | 'office';
+
 /** A room. `build` puts in everything solid, and the theme id picks its walls and floor. */
 export interface GameMap {
   id: string;
   name: string;
   width: number;
   depth: number;
-  theme: 'restaurant';
+  theme: Theme;
   spawns: { x: number; y: number; facing: number }[];
   build(w: World): void;
 }

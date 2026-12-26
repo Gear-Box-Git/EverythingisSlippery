@@ -1,57 +1,22 @@
 import * as THREE from 'three';
-import { Reflector } from 'three/addons/objects/Reflector.js';
-import { canvasTexture, gloss, mesh, metal } from './materials';
-import { burgerModel, cakeModel, jellyModel } from './props';
+import { gloss, mesh, metal } from '../materials';
+import { burgerModel, cakeModel, jellyModel } from '../props/restaurant';
+import { DAYLIGHT, type Room, WALL_H, kerb, waxFloor } from './parts';
 
 /** Walls, floor and fittings of the restaurant. Nothing here can be bumped into. */
-export function buildRestaurantRoom(width: number, depth: number): THREE.Group {
-  const room = new THREE.Group();
-  room.add(floor(width, depth), ...backWall(width), ...sideWalls(width, depth), ...kerb(width, depth), ...lamps(width));
-  return room;
-}
-
-function floor(width: number, depth: number): THREE.Group {
-  const tiles = canvasTexture(1024, 1024, (c) => {
-    for (let y = 0; y < 2; y++)
-      for (let x = 0; x < 2; x++) {
-        c.fillStyle = (x + y) % 2 ? '#22bfae' : '#ffe3bf';
-        c.fillRect(x * 512, y * 512, 512, 512);
-      }
-    c.strokeStyle = 'rgba(120,70,40,.16)';
-    c.lineWidth = 5;
-    for (const k of [0, 512, 1024]) {
-      c.strokeRect(k, -9, 0, 1050);
-      c.strokeRect(-9, k, 1050, 0);
-    }
-  });
-  tiles.wrapS = tiles.wrapT = THREE.RepeatWrapping;
-  tiles.repeat.set(width / 2, depth / 2);
-  // Fresh wax: a mirror underneath, seen through the tiles.
-  const wax = new THREE.MeshPhysicalMaterial({
-    map: tiles,
-    roughness: 0.3,
-    clearcoat: 0.35,
-    clearcoatRoughness: 0.15,
-    transparent: true,
-    opacity: 0.84,
-  });
-  const top = mesh(new THREE.PlaneGeometry(width, depth), wax, width / 2, 0, depth / 2);
-  top.rotation.x = -Math.PI / 2;
-  top.castShadow = false;
-  top.renderOrder = -2;
-  const mirror = new Reflector(new THREE.PlaneGeometry(width, depth), {
-    textureWidth: 1024,
-    textureHeight: 640,
-    multisample: 0,
-    clipBias: 0.002,
-  });
-  mirror.rotation.x = -Math.PI / 2;
-  mirror.position.set(width / 2, -0.004, depth / 2);
-  return new THREE.Group().add(mirror, top);
+export function buildRestaurant(width: number, depth: number): Room {
+  const object = new THREE.Group();
+  object.add(
+    waxFloor(width, depth, { a: '#ffe3bf', b: '#22bfae', grout: 'rgba(120,70,40,.16)' }),
+    ...backWall(width),
+    ...sideWalls(width, depth),
+    kerb(width, depth, 0x2a1c26),
+    ...lamps(width),
+  );
+  return { object, background: 0x3b1d2b, light: DAYLIGHT };
 }
 
 const CORAL = 0xf4644e;
-const WALL_H = 3.1;
 
 function panels(length: number): THREE.Group {
   // Cream boards along the bottom, as in the pictures.
@@ -123,15 +88,6 @@ function sideWalls(width: number, depth: number): THREE.Object3D[] {
     wall.rotation.y = right ? -Math.PI / 2 : Math.PI / 2;
     return wall;
   });
-}
-
-function kerb(width: number, depth: number): THREE.Object3D[] {
-  const dark = gloss(0x2a1c26, 0.5);
-  return [
-    mesh(new THREE.BoxGeometry(width + 0.7, 0.5, 0.35), dark, width / 2, -0.17, depth + 0.175),
-    mesh(new THREE.BoxGeometry(0.35, 0.5, depth), dark, -0.175, -0.26, depth / 2),
-    mesh(new THREE.BoxGeometry(0.35, 0.5, depth), dark, width + 0.175, -0.26, depth / 2),
-  ];
 }
 
 function lamps(width: number): THREE.Object3D[] {

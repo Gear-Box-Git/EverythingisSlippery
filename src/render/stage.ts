@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { DAYLIGHT, type RoomLight } from './rooms/parts';
 
 /** The renderer, the lights and the camera. */
 export class Stage {
@@ -11,21 +12,22 @@ export class Stage {
     canvas: HTMLCanvasElement,
     private width: number,
     private depth: number,
+    light: RoomLight = DAYLIGHT,
   ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.NeutralToneMapping;
-    this.renderer.toneMappingExposure = 1.02;
+    this.renderer.toneMappingExposure = light.exposure;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
-    this.scene.environmentIntensity = 0.55;
+    this.scene.environmentIntensity = light.shine;
     pmrem.dispose();
 
-    this.scene.add(new THREE.HemisphereLight(0xfff4e6, 0xffc9a8, 0.9));
-    const sun = new THREE.DirectionalLight(0xfff1dc, 2.3);
-    sun.position.set(width / 2 + 5, 13, depth / 2 + 7);
+    this.scene.add(new THREE.HemisphereLight(light.sky, light.bounce, light.fill));
+    const sun = new THREE.DirectionalLight(light.sun, light.sunStrength);
+    sun.position.set(width / 2 + light.from[0], light.from[1], depth / 2 + light.from[2]);
     sun.target.position.set(width / 2, 0, depth / 2);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
