@@ -391,6 +391,7 @@ class Cards {
     text('stars', '★'.repeat(s.stars) + '☆'.repeat(3 - s.stars));
 
     this.newsFor -= dt;
+    this.part('hint').hidden = s.over > 0;
     const [tip, usesGrab] = advice(w, s);
     const isNews = this.newsFor > 0;
     this.set('hint', isNews ? `!${this.news}` : tip, (el) => {
