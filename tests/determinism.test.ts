@@ -99,7 +99,7 @@ describe('simulation maths', () => {
   it('never uses a function that browsers round differently', () => {
     const banned = /Math\.(sin|cos|tan|asin|acos|atan2?|hypot|pow|exp|log\w*|cbrt|random)\b|\*\*|Date\.|performance\./;
     for (const dir of ['src/sim', 'src/modes', 'src/maps']) {
-      for (const file of readdirSync(dir)) {
+      for (const file of readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts'))) {
         const code = readFileSync(`${dir}/${file}`, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
         expect(code.match(banned)?.[0], `${dir}/${file}`).toBeUndefined();
       }

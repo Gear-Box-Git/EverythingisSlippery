@@ -1,6 +1,7 @@
 import { HATCH } from '../../maps/dinnerRush';
 import { clamp, len } from '../../sim/math';
 import { gripPoint, pileOf, stackOn, unstack } from '../../sim/moves';
+import { settleMass } from '../../sim/ride';
 import { DT } from '../../sim/tuning';
 import { AIR, type Body, Pose, type World, addBody } from '../../sim/world';
 import { Food, rush } from './state';
@@ -20,7 +21,7 @@ function fresh(w: World, kind: Dish | 'tray', x: number, y: number): Body {
     m.owner.push(-1);
     m.timer.push(0);
   }
-  Object.assign(b, { alive: true, x, y, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, support: AIR, heldBy: -1, stack: 0, ignore: -1, ignoreTicks: 0 });
+  Object.assign(b, { alive: true, x, y, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, support: AIR, heldBy: -1, stack: 0, inside: -1, leaves: 0, ignore: -1, ignoreTicks: 0 });
   return b;
 }
 
@@ -51,7 +52,6 @@ export function loadTray(w: World, i: number): void {
     const tray = fresh(w, 'tray', b.x, b.y);
     tray.heldBy = i;
     p.carrying = tray.id;
-    b.mass += tray.mass;
     m.leanX[i] = m.leanY[i] = m.leanVx[i] = m.leanVy[i] = 0;
   }
   const item = fresh(w, MENU[dish], b.x, b.y);
@@ -68,10 +68,10 @@ export function stowTray(w: World, i: number): void {
   if (p.carrying < 0) return;
   const tray = w.bodies[p.carrying];
   if (tray.kind !== 'tray' || pileOf(w, i).length) return;
-  w.bodies[p.body].mass -= tray.mass;
   tray.alive = false;
   tray.heldBy = -1;
   p.carrying = -1;
+  settleMass(w, w.bodies[p.body]);
 }
 
 /** Sways the pile against every change of speed, and lets the top go when it leans too far. */

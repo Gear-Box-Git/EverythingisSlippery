@@ -9,7 +9,6 @@ export const Food = { None: 0, OnTray: 1, Loose: 2, Litter: 3, Served: 4 } as co
  */
 export interface RushState {
   [key: string]: number | number[];
-  random: number;
   left: number;
   nextOrder: number;
   /** The table that asked last, so the next order comes from somewhere else. */

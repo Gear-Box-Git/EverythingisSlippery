@@ -1,18 +1,12 @@
 import { closestPoint } from '../../sim/collide';
 import { cos, len, sin } from '../../sim/math';
 import { pileOf, unstack } from '../../sim/moves';
+import { randomInt } from '../../sim/random';
 import { Surface } from '../../sim/tuning';
 import { type Body, FLOOR, Pose, type World } from '../../sim/world';
 import { Food, rush } from './state';
 import { cue } from './tray';
 import { MENU, RUSH } from './tuning';
-
-/** A whole number from 0 up to `n`. It comes from the round's seed, so everyone online gets the same. */
-function chance(w: World, n: number): number {
-  const m = rush(w);
-  m.random = (m.random * 48271) % 2147483647;
-  return m.random % n;
-}
 
 const isLast = (w: World) => rush(w).left <= RUSH.lastOrders;
 
@@ -36,12 +30,12 @@ export function runOrders(w: World): void {
   if (m.nextOrder > 0 || open >= most) return;
   const free = m.table.map((_, t) => t).filter((t) => !m.want[t] && t !== m.lastTable);
   if (!free.length) return;
-  const t = free[chance(w, free.length)];
+  const t = free[randomInt(w, free.length)];
   // Burgers are asked for twice as often, because the hatch has two of them.
-  const dish = [0, 0, 1, 2][chance(w, 4)];
+  const dish = [0, 0, 1, 2][randomInt(w, 4)];
   // Orders grow through the round, from ones and twos to twos, threes and fours.
   const late = m.left < RUSH.round * 0.6 ? 1 : 0;
-  const size = 1 + late + chance(w, 2 + late);
+  const size = 1 + late + randomInt(w, 2 + late);
   m.lastTable = t;
   m.want[t] = dish + 1;
   m.asked[t] = m.still[t] = size;

@@ -1,6 +1,9 @@
 import { dinnerRushMap } from '../../maps/dinnerRush';
 import { pileOf } from '../../sim/moves';
+import { runawayPolisher } from '../../sim/hazards';
+import { random, randomInt } from '../../sim/random';
 import { TICK_RATE } from '../../sim/tuning';
+import type { World } from '../../sim/world';
 import type { GameMode } from '../mode';
 import { runOrders, serveTables, tidyFood } from './orders';
 import { type RushState, rush } from './state';
@@ -20,12 +23,11 @@ export const dinnerRush: GameMode = {
   map: dinnerRushMap,
   minPlayers: 2,
 
-  setup(w, { seed }) {
+  setup(w) {
     const players = () => w.players.map(() => 0);
     const table = w.bodies.filter((b) => b.kind === 'table').map((b) => b.id);
     const tables = () => table.map(() => 0);
     const m: RushState = {
-      random: 1 + (Math.abs(seed) % 2147483645),
       left: RUSH.round,
       nextOrder: RUSH.firstOrders,
       lastTable: -1,
@@ -51,9 +53,7 @@ export const dinnerRush: GameMode = {
       owner: w.bodies.map(() => -1),
       timer: w.bodies.map(() => 0),
     };
-    // Seeds next to each other start out alike, so stir them first.
-    for (let i = 0; i < 5; i++) m.random = (m.random * 48271) % 2147483647;
-    w.mode = m;
+    Object.assign(w.mode, m);
   },
 
   step(w) {
@@ -79,6 +79,7 @@ export const dinnerRush: GameMode = {
     });
     tidyFood(w);
     if (!playing) return;
+    if (m.left === RUSH.polisher) polish(w);
     if (m.left === RUSH.lastOrders) cue(w, 'last-orders', -1, HALF.x, HALF.y);
     if (m.left === 0) cue(w, 'time-up', -1, HALF.x, HALF.y);
   },
@@ -95,5 +96,15 @@ export const dinnerRush: GameMode = {
     return `${rush(w).score[i]}${n ? ` · ${n} on the tray` : ''}`;
   },
 };
+
+/** It comes through whichever side door, across the middle where most of the mess is. */
+function polish(w: World): void {
+  const { width } = dinnerRushMap;
+  const fromLeft = randomInt(w, 2) === 0;
+  const from = { x: fromLeft ? -1 : width + 1, y: 3 + random(w) * 2.5 };
+  const to = { x: fromLeft ? width + 1 : -1, y: 4.5 + random(w) * 3 };
+  runawayPolisher(w, from, to);
+  cue(w, 'polisher', -1, from.x, from.y);
+}
 
 const HALF = { x: dinnerRushMap.width / 2, y: dinnerRushMap.depth / 2 };

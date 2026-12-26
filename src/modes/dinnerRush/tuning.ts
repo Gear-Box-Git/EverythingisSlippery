@@ -9,6 +9,9 @@ export const RUSH = {
   /** Time left when the kitchen calls last orders. */
   lastOrders: seconds(20),
 
+  /** Time left when the runaway floor polisher bursts in, 1:15 into the round. */
+  polisher: seconds(15),
+
   /** Holding on at the hatch puts the first dish on the tray this fast, and each one after it this fast. */
   firstDish: 9,
   nextDish: 20,
@@ -33,7 +36,7 @@ export const RUSH = {
   litter: seconds(9),
   waiting: seconds(12),
   served: seconds(3),
-  smear: 0.3,
+  smear: 0.22,
 } as const;
 
 /** The pile on a tray sways like a weight on a spring, and each dish leans further than the one below. */

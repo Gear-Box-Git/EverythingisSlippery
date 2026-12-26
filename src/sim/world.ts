@@ -41,6 +41,15 @@ export interface Body {
   heldBy: number;
   /** Its place in the pile on the tray that `heldBy` carries, counting from 1, or 0 when it is not in one. */
   stack: number;
+  /** The trolley or chair it is in or on, or -1. Riders and groceries move with it. */
+  inside: number;
+  /** A steady pull in m/s² on this and whatever stands on it, against friction. A mode sets it, and the slide line allows for it. */
+  pullX: number;
+  pullY: number;
+  /** Ticks of spray left. */
+  fuel: number;
+  /** Ticks until it leaves the game, or 0 to stay. */
+  leaves: number;
   /** A body it passes through for a moment, so a throw never hits the thrower. */
   ignore: number;
   ignoreTicks: number;
@@ -66,6 +75,12 @@ export interface Player {
   gripX: number;
   gripY: number;
   gripLength: number;
+  /** Body id of what they ride, or -1. */
+  riding: number;
+  /** The grippy sock: 0 none, 1 wearing it, 2 stopping on it. */
+  grippy: number;
+  /** Ticks that grab has reached for something and found nothing. */
+  reaching: number;
   /** Grab must be let go before it works again. */
   grabLocked: boolean;
   socks: number;
@@ -78,7 +93,7 @@ export type GameEvent =
   | { type: 'bump'; x: number; y: number; z: number; speed: number; a: number; b: number }
   | { type: 'shove'; player: number; target: number; notch: number; x: number; y: number }
   | { type: 'throw'; player: number; item: number; notch: number }
-  | { type: 'sock' | 'whiff' | 'pickup' | 'drop' | 'grip' | 'flop' | 'getup' | 'knock'; player: number }
+  | { type: 'sock' | 'whiff' | 'pickup' | 'drop' | 'grip' | 'flop' | 'getup' | 'knock' | 'mount' | 'dismount' | 'stow' | 'lose' | 'climb' | 'spray' | 'brake'; player: number }
   | { type: 'spill'; x: number; y: number; surface: number; radius: number }
   | { type: 'land'; body: number; speed: number }
   /** A mode's own moment, such as an order coming in. `player` is -1 when nobody in particular did it. */
@@ -151,6 +166,11 @@ export function addBody(w: World, kind: Kind, x: number, y: number, o: BodyOptio
     support: FLOOR,
     heldBy: -1,
     stack: 0,
+    inside: -1,
+    pullX: 0,
+    pullY: 0,
+    fuel: def.jet?.ticks ?? 0,
+    leaves: 0,
     ignore: -1,
     ignoreTicks: 0,
   };
@@ -171,6 +191,9 @@ export function addPlayer(w: World, x: number, y: number, facing = 0): Player {
     gripX: 0,
     gripY: 0,
     gripLength: 0,
+    riding: -1,
+    grippy: 0,
+    reaching: 0,
     grabLocked: false,
     socks: 2,
     butter: 0,
