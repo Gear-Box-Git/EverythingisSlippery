@@ -249,7 +249,6 @@ kbd {
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   gap: 12px;
-  align-items: end;
 }
 .mode {
   display: grid;
