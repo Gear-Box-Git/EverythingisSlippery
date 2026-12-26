@@ -105,9 +105,9 @@ function show({ view, root, looks }: ShowContext): ModeShow {
   const front = (SHOP.frontShelf + SHOP.depth) / 2;
   const middle = (SHOP.backShelf + SHOP.frontShelf) / 2;
   const back = (1 + SHOP.backShelf) / 2;
-  for (const x of [6, 11, 16]) extras.add(arrow(x, front, 0));
-  for (const x of [7, 13, 19]) extras.add(arrow(x, middle, Math.PI), arrow(x, back, Math.PI));
-  extras.add(arrow(25.8, 9.2, -Math.PI / 2), arrow(2.2, 9.2, Math.PI / 2));
+  for (const x of [5, 8.5, 12]) extras.add(arrow(x, front, 0));
+  for (const x of [6, 10, 14]) extras.add(arrow(x, middle, Math.PI), arrow(x, back, Math.PI));
+  extras.add(arrow(19.8, 9.2, -Math.PI / 2), arrow(2.2, 9.2, Math.PI / 2));
   view.stage.scene.add(extras);
 
   const look = (i: number) => LOOKS[(looks[i] ?? i) % LOOKS.length];

@@ -13,7 +13,7 @@ export const RULES = {
   /** Each grocery beyond the three you need takes this many seconds off your time. */
   spareSeconds: 2,
   /** Once somebody is through, the others have this long. */
-  secondsAfterFirst: 25,
+  secondsAfterFirst: 35,
   /** How long a card such as "Clean-up in aisle 3" stays up. */
   newsSeconds: 3.2,
 };
@@ -50,10 +50,15 @@ export interface Derby {
   news: number;
   newsWho: number;
   newsAt: number;
+  /** How long each player has been taking things off a shelf, in ticks. */
+  shopping: number[];
   /** When the sock may be handed out next. */
   sockAt: number;
   /** Where along the middle aisle the pallet goes over this round. */
   spillX: number;
+  /** When a pile of cans last went over, and whether the last-orders music has started. */
+  crashAt: number;
+  hurried: number;
 }
 
 export const derby = (w: World) => w.mode as unknown as Derby;
@@ -73,8 +78,11 @@ export function startDerby(w: World, seed: number): void {
     news: News.Go,
     newsWho: -1,
     newsAt: 0,
+    shopping: each(0),
     sockAt: 0,
-    spillX: 9 + (Math.abs(seed) % 11),
+    spillX: 7 + (Math.abs(seed) % 7),
+    crashAt: -9999,
+    hurried: 0,
   };
   Object.assign(w.mode, d);
 }
@@ -116,8 +124,10 @@ export function runRace(w: World): void {
     if (d.done[i]) return;
     const b = w.bodies[p.body];
     if (reached(d.leg[i], b.x, b.y)) {
-      if (d.leg[i] < LEGS - 1) d.leg[i]++;
-      else tryToFinish(w, i);
+      if (d.leg[i] < LEGS - 1) {
+        d.leg[i]++;
+        w.events.push({ type: 'cue', cue: 'td-lap', player: i, x: b.x, y: b.y, value: d.leg[i] });
+      } else tryToFinish(w, i);
     }
     if (!d.done[i]) d.toGo[i] = metresToGo(d.leg[i], b.x, b.y);
   });
@@ -133,14 +143,14 @@ function tryToFinish(w: World, i: number): void {
     d.kept[i] = items;
     d.time[i] = d.clock - (items - RULES.needItems) * RULES.spareSeconds * TICK_RATE;
     d.toGo[i] = 0;
-    w.events.push({ type: 'cue', cue: 'finish', player: i, x: SHOP.gate, y: w.bodies[w.players[i].body].y, value: items });
+    w.events.push({ type: 'cue', cue: 'td-finish', player: i, x: SHOP.gate, y: w.bodies[w.players[i].body].y, value: items });
     tell(w, News.Finish, i);
     return;
   }
   // They may finish as soon as they have three, without going round again.
   if (d.clock - d.refused[i] > 4 * TICK_RATE) {
     const b = w.bodies[w.players[i].body];
-    w.events.push({ type: 'cue', cue: 'refused', player: i, x: b.x, y: b.y, value: items });
+    w.events.push({ type: 'cue', cue: 'td-short', player: i, x: b.x, y: b.y, value: items });
     tell(w, News.TooFew, i);
     d.refused[i] = d.clock;
   }
