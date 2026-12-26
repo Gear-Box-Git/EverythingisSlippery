@@ -48,6 +48,8 @@ export interface Body {
   fuel: number;
   /** Ticks until it leaves the game, or 0 to stay. */
   leaves: number;
+  /** Its place in the pile on the tray that `heldBy` carries, counting from 1, or 0 when it is not in one. */
+  stack: number;
   /** A body it passes through for a moment, so a throw never hits the thrower. */
   ignore: number;
   ignoreTicks: number;
@@ -168,6 +170,7 @@ export function addBody(w: World, kind: Kind, x: number, y: number, o: BodyOptio
     pullY: 0,
     fuel: def.jet?.ticks ?? 0,
     leaves: 0,
+    stack: 0,
     ignore: -1,
     ignoreTicks: 0,
   };
