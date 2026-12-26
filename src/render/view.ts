@@ -11,7 +11,7 @@ import { modelFor } from './props';
 import { type Room, buildRoom } from './rooms';
 import { SlideLine } from './slideLine';
 import { SpillView } from './spills';
-import { Stage } from './stage';
+import { type Box, Stage } from './stage';
 
 const SPILL_COLOUR: Record<number, number> = {
   [Surface.Butter]: 0xffc61a,
@@ -85,12 +85,18 @@ export class GameView {
         this.effects.burst(e.x, 0.75, e.y, 3 + e.notch * 2, 1 + e.notch * 0.5, 0xffffff, 0.055);
       } else if (e.type === 'throw' || e.type === 'sock' || e.type === 'whiff') this.characters[e.player]?.thrust();
       else if (e.type === 'flop' || e.type === 'knock') this.characters[e.player]?.jolt(3);
-      else if (e.type === 'spill') this.effects.burst(e.x, 0.15, e.y, 22, 2.4, SPILL_COLOUR[e.surface], 0.09, 3);
+      else if (e.type === 'spray') {
+        const p = w.players[e.player];
+        const b = w.bodies[p.body];
+        const dx = Math.cos(p.facing);
+        const dy = Math.sin(p.facing);
+        this.effects.jet(b.x + dx * 0.65, b.z + 0.8, b.y + dy * 0.65, dx, dy, 0xffffff);
+      } else if (e.type === 'spill') this.effects.burst(e.x, 0.15, e.y, 22, 2.4, SPILL_COLOUR[e.surface], 0.09, 3);
     }
   }
 
-  /** `blend` runs from 0 (the tick before) to 1 (this tick). `active` says which players get a line. */
-  draw(w: World, blend: number, dt: number, active: (player: number) => boolean): void {
+  /** `blend` runs from 0 (the tick before) to 1 (this tick). `active` says which players get a line. `focus` is a mode's own camera box. */
+  draw(w: World, blend: number, dt: number, active: (player: number) => boolean, focus?: Box): void {
     this.time += dt;
     this.room.update?.(this.time, dt);
     this.blend = blend;
@@ -137,9 +143,30 @@ export class GameView {
       this.lines[i].update(f, s.x, s.y, o.x, o.y, this.time, active(i) && b.alive);
     });
 
+    this.stage.follow(focus ?? this.everyone(w, at), dt);
     this.spills.update(w.floor);
     this.effects.update(dt);
     this.stage.render();
+  }
+
+  /** A box round every living player, with room to see where they are heading. */
+  private everyone(w: World, at: (b: Body) => Seen): Box {
+    const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    for (const p of w.players) {
+      const b = w.bodies[p.body];
+      if (!b.alive) continue;
+      const s = at(b);
+      for (const [x, y] of [
+        [s.x, s.y],
+        [s.x + b.vx * 0.8, s.y + b.vy * 0.8],
+      ]) {
+        box.x0 = Math.min(box.x0, x - 2.2);
+        box.x1 = Math.max(box.x1, x + 2.2);
+        box.y0 = Math.min(box.y0, y - 1.8);
+        box.y1 = Math.max(box.y1, y + 1.8);
+      }
+    }
+    return box.x0 < box.x1 ? box : { x0: 0, y0: 0, x1: w.floor.width, y1: w.floor.depth };
   }
 
   private refreshForecast(w: World, i: number, wanted: boolean): void {

@@ -73,6 +73,8 @@ addEventListener(
 addEventListener('keyup', (e) => down.delete(e.code), true);
 addEventListener('blur', () => down.clear());
 
+export const spaceDown = (): boolean => down.has('Space');
+
 const NAMES: Record<string, string> = {
   Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'Right Shift', ControlLeft: 'Ctrl', ControlRight: 'Right Ctrl',
   AltLeft: 'Alt', AltRight: 'Right Alt', Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Quote: "'", BracketLeft: '[',

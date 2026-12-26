@@ -3,7 +3,7 @@ import { COUNT_IN_TICKS, type Played, Scoreboard, placesOf, roundSeed } from '..
 import { type ModeEntry, type ModeShow, entryFor } from '../../game/registry';
 import type { RoundRunner, Session } from '../../game/session';
 import { change, settings } from '../../game/settings';
-import { type Device, KEYBOARDS, type Press, isThere } from '../../input/devices';
+import { type Device, KEYBOARDS, type Press, isPad, isThere, spaceDown } from '../../input/devices';
 import type { RoundSetup } from '../../modes/mode';
 import { countIn, startMode } from '../../modes/run';
 import { LOOKS } from '../../render/looks';
@@ -312,7 +312,7 @@ export class Play implements Screen {
   // --- After the round -------------------------------------------------------------
 
   private results(r: RoundRunner): void {
-    const { session, app } = this.o;
+    const { app } = this.o;
     const { mode } = this.entry;
     // A copy, because the world slides on behind the sheet.
     const w = cloneWorld(r.confirmed);
@@ -336,7 +336,6 @@ export class Play implements Screen {
     const played = this.board.add(mode, result);
     const status = w.players.map((_, i) => mode.status(w, i));
     this.sheetFor(played, before, status);
-    session.seats.forEach(() => {});
     app.audio.music('results');
   }
 
@@ -418,8 +417,10 @@ export class Play implements Screen {
   }
   press(d: Device, p: Press): boolean {
     if (!this.menu) return true;
+    // Space and Enter press a button that has the focus by themselves.
+    const spaceAlready = !isPad(d) && document.activeElement instanceof HTMLButtonElement && spaceDown();
     // On the sheets between rounds, anyone's shove moves on.
-    if (p === 'shove' && d.keys && !(document.activeElement instanceof HTMLButtonElement && d === KEYBOARDS[0])) {
+    if (p === 'shove' && !spaceAlready) {
       const b = this.sheet.querySelector<HTMLElement>('button:focus') ?? this.sheet.querySelector<HTMLElement>('[data-first]');
       b?.click();
       return true;

@@ -48,6 +48,8 @@ export interface Body {
   fuel: number;
   /** Ticks until it leaves the game, or 0 to stay. */
   leaves: number;
+  /** Its place in the pile on the tray that `heldBy` carries, counting from 1, or 0 when it is not in one. */
+  stack: number;
   /** A body it passes through for a moment, so a throw never hits the thrower. */
   ignore: number;
   ignoreTicks: number;
@@ -93,7 +95,9 @@ export type GameEvent =
   | { type: 'throw'; player: number; item: number; notch: number }
   | { type: 'sock' | 'whiff' | 'pickup' | 'drop' | 'grip' | 'flop' | 'getup' | 'knock' | 'mount' | 'dismount' | 'stow' | 'lose' | 'climb' | 'spray' | 'brake'; player: number }
   | { type: 'spill'; x: number; y: number; surface: number; radius: number }
-  | { type: 'land'; body: number; speed: number };
+  | { type: 'land'; body: number; speed: number }
+  /** A mode's own moment, such as an order coming in. `player` is -1 when nobody in particular did it. */
+  | { type: 'cue'; cue: string; player: number; x: number; y: number; value: number };
 
 /**
  * The whole state of a round. It holds nothing but data and never touches the
@@ -166,6 +170,7 @@ export function addBody(w: World, kind: Kind, x: number, y: number, o: BodyOptio
     pullY: 0,
     fuel: def.jet?.ticks ?? 0,
     leaves: 0,
+    stack: 0,
     ignore: -1,
     ignoreTicks: 0,
   };

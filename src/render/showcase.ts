@@ -35,7 +35,6 @@ export class Showcase {
   private readonly shown: (Shown | null)[] = [];
   private readonly front: number;
   private time = 0;
-  private readonly at = new THREE.Vector3();
 
   constructor(canvas: HTMLCanvasElement, colour: number, camera: { width: number; look: number; up: number }) {
     this.stage = new Stage(canvas, W, D);
@@ -93,8 +92,7 @@ export class Showcase {
 
   /** Where a place is on the screen, in pixels: `height` metres above the feet. */
   point(x: number, height: number): { x: number; y: number } {
-    this.at.set(W / 2 + x, height, this.front).project(this.stage.camera);
-    return { x: ((this.at.x + 1) / 2) * innerWidth, y: ((1 - this.at.y) / 2) * innerHeight };
+    return this.stage.onScreen(W / 2 + x, height, this.front);
   }
 
   draw(dt: number): void {
