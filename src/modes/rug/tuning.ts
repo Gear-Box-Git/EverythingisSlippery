@@ -9,16 +9,29 @@ export const RUG = {
   /** The pause between rides, to see who won. */
   resultTicks: seconds(2.6),
   /** Alone on the rug for this long, with nobody hanging on, and the ride is won. */
-  aloneTicks: seconds(3),
+  aloneTicks: seconds(4),
   /** Speed towards the fountain at the start of a ride, and how it grows. */
-  creepStart: 0.35,
-  creepGain: 0.045,
-  creepMost: 0.95,
+  creepStart: 0.25,
+  creepGain: 0.08,
+  creepMost: 1.6,
   /** How hard the rug is pulled when something slows it, m/s². */
   pull: 2.2,
+  /** How long it takes to get back to that speed, seconds. */
+  settle: 0.3,
   /** A ride is over by now whatever happens. */
   rideMost: seconds(26),
 };
+
+/** How far out from the middle of the rug everyone starts. 1 is the edge. */
+export const START = 0.5;
+/** Size of the rug for this many players, against the one on the map. */
+export const SIZE_FOR: readonly number[] = [1, 0.7, 0.7, 0.74, 0.78, 0.82];
+
+/** Last place gets the grippy sock when they are this many points behind the leader. */
+export const SOCK_BEHIND = 3;
+
+/** The rug rucks up during a ride: when it starts, how long it takes, and how much is lost, in seconds and shares. */
+export const RUCK = { from: 2, takes: 8, along: 0.7, across: 0.4 };
 
 export const POINTS = { alone: 3, shared: 1, dunk: 1 };
 

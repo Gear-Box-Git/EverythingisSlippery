@@ -29,6 +29,8 @@ const stick = (a: number, buttons = 0, mag = 1): Input => ({
  */
 class Tester {
   wait = 0;
+  /** Ticks since the plan began. A fall or a new ride can undo the wind-up. */
+  held = 0;
   plan: { aim: number; notch: number } | null = null;
   constructor(readonly skill: number) {}
 
@@ -38,13 +40,16 @@ class Tester {
     const s = stateOf(w);
     if (!b.alive || p.pose !== Pose.Up) return (this.plan = null), NO_INPUT;
     const rug = w.bodies[s.rug];
+    if (this.plan && this.held > 2 && p.charge < 0) return (this.plan = null), NO_INPUT;
     if (this.plan) {
+      this.held++;
       if (notchOf(p) < this.plan.notch || p.charge < 6) return stick(this.plan.aim, Button.Shove);
       this.plan = null;
       this.wait = 12 + Math.floor(random() * 20 * (1.5 - this.skill));
       return NO_INPUT;
     }
     const home = Math.atan2(rug.y - b.y, rug.x - b.x);
+    this.held = 0;
     if (this.wait-- > 0) return stick(home);
 
     if (!isOnRug(w, i)) {
@@ -65,8 +70,11 @@ class Tester {
     // Shove whoever is in reach, if that sends them out and leaves room behind.
     let best: { aim: number; score: number; near: boolean } | null = null;
     w.players.forEach((_, k) => {
-      if (k === i || !isOnRug(w, k)) return;
       const t = w.bodies[w.players[k].body];
+      if (k === i || !t.alive) return;
+      // Someone at the edge is worth keeping off, and pushing them sends you to the middle.
+      const edge = closestPoint(rug, t.x, t.y);
+      if (!isOnRug(w, k) && Math.hypot(edge.x - t.x, edge.y - t.y) > 0.6) return;
       const aim = Math.atan2(t.y - b.y, t.x - b.x);
       const d = Math.hypot(t.x - b.x, t.y - b.y);
       const out = (t.x - rug.x) * Math.cos(aim) + (t.y - rug.y) * Math.sin(aim);
@@ -103,6 +111,7 @@ for (let g = 0; g < rounds; g++) {
   // The last seat is always the weakest player, to see whether they get anything.
   const testers = w.players.map((_, i) => new Tester(1 - i / Math.max(1, crowd - 1)));
   let t = 0;
+  rideStart = 0;
   const calls: [number, number][] = [];
   while (!lastOnTheRug.result(w) && t < 60 * 150) {
     t++;

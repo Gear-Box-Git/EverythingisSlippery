@@ -2,7 +2,7 @@ import { addBody } from '../sim/world';
 import type { GameMap } from './map';
 
 /** Where the big rug starts each ride. It is a `rug` made larger and heavier. */
-export const BIG_RUG = { x: 3.2, y: 5.4, hx: 2.2, hy: 1.55, mass: 100 };
+export const BIG_RUG = { x: 3.2, y: 5.4, hx: 2.4, hy: 1.7, mass: 100 };
 export const FOUNTAIN = { x: 13.6, y: 5.4 };
 /** The lift doors on the back wall, left to right. */
 export const LIFTS: readonly number[] = [8.6, 11.0];

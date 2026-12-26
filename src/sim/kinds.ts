@@ -23,6 +23,22 @@ export interface KindDef {
   spill?: { surface: Surface; radius: number };
   /** Flat enough to walk on, so nothing bumps into it. */
   flat?: boolean;
+  /** Players can ride it, sitting this high. */
+  seat?: number;
+  /** How many small things its basket holds. */
+  basket?: number;
+  /** Rolls: its friction is multiplied by this. */
+  rolls?: number;
+  /** Its wheels swing it round to face the way it is going. */
+  steers?: boolean;
+  /** Sprays for this many ticks, pushing the holder back this hard (newtons). */
+  jet?: { ticks: number; push: number };
+  /** Drives itself in a straight line, and nothing can stop it. See hazards.ts. */
+  driven?: boolean;
+  /** Knocks over any player it touches. */
+  bowls?: boolean;
+  /** Mops the floor back to clean wax this far round itself. */
+  cleans?: number;
 }
 
 const kinds = {
@@ -32,7 +48,7 @@ const kinds = {
   sink: { hx: 0.45, hy: 0.7, h: 0.9, mass: 0 },
   column: { r: 0.2, h: 3, mass: 0, post: true },
   table: { r: 0.62, h: 0.75, mass: 45, gap: 0.5, platformGrip: 0.35 },
-  chair: { r: 0.25, h: 0.95, mass: 10 },
+  chair: { r: 0.25, h: 0.95, mass: 10, seat: 0.42 },
   plant: { r: 0.27, h: 1.0, mass: 16 },
   sign: { hx: 0.2, hy: 0.14, h: 0.62, mass: 6 },
   rug: { hx: 1.35, hy: 0.8, h: 0.02, mass: 10, platformGrip: 0.9, flat: true },
@@ -46,16 +62,16 @@ const kinds = {
   honeyJar: { r: 0.14, h: 0.26, mass: 5, spill: { surface: Surface.Honey, radius: 0.7 } },
 
   // Any room.
-  polisher: { r: 0.45, h: 1.05, mass: 120 },
+  polisher: { r: 0.45, h: 1.05, mass: 0, driven: true, bowls: true, cleans: 0.65 },
   grippySock: { r: 0.14, h: 0.1, mass: 3 },
-  extinguisher: { r: 0.12, h: 0.48, mass: 8 },
+  extinguisher: { r: 0.12, h: 0.48, mass: 8, jet: { ticks: 200, push: 230 } },
 
   // Restaurant.
   tray: { r: 0.24, h: 0.04, mass: 4 },
   drink: { r: 0.08, h: 0.24, mass: 3 },
 
   // Supermarket.
-  trolley: { hx: 0.52, hy: 0.33, h: 0.95, mass: 22 },
+  trolley: { hx: 0.52, hy: 0.33, h: 0.95, mass: 22, seat: 0.4, basket: 8, rolls: 0.5, steers: true },
   shelf: { hx: 1.2, hy: 0.35, h: 1.5, mass: 0 },
   shelfEnd: { hx: 0.12, hy: 0.75, h: 1.6, mass: 0 },
   freezer: { hx: 1.1, hy: 0.5, h: 0.85, mass: 0 },
@@ -83,7 +99,7 @@ const kinds = {
   // Hotel lobby.
   fountain: { r: 1.5, h: 0.55, mass: 0 },
   receptionDesk: { hx: 1.5, hy: 0.4, h: 1.0, mass: 0 },
-  luggageCart: { hx: 0.62, hy: 0.36, h: 1.5, mass: 26 },
+  luggageCart: { hx: 0.62, hy: 0.36, h: 1.5, mass: 26, seat: 0.3, basket: 4, rolls: 0.5, steers: true },
   suitcase: { hx: 0.32, hy: 0.14, h: 0.46, mass: 12 },
   suitcaseSmall: { hx: 0.22, hy: 0.11, h: 0.32, mass: 7 },
   hatBox: { r: 0.2, h: 0.24, mass: 5 },
@@ -95,7 +111,7 @@ const kinds = {
 
   // Office.
   desk: { hx: 0.8, hy: 0.4, h: 0.74, mass: 42, gap: 0.5, platformGrip: 0.35 },
-  officeChair: { r: 0.3, h: 1.0, mass: 11 },
+  officeChair: { r: 0.3, h: 1.0, mass: 11, seat: 0.45, rolls: 0.6 },
   computer: { hx: 0.27, hy: 0.1, h: 0.42, mass: 7 },
   mug: { r: 0.07, h: 0.12, mass: 3 },
   paperStack: { hx: 0.12, hy: 0.16, h: 0.1, mass: 4 },

@@ -4,7 +4,6 @@ export const Phase = { Ride: 0, Result: 1, Over: 2 } as const;
 
 /** What the mode keeps in `world.mode`: numbers only, so that it copies and rewinds with the world. */
 export interface RugState {
-  seed: number;
   /** Ticks since the round began. */
   clock: number;
   phase: number;
@@ -13,8 +12,10 @@ export interface RugState {
   /** 1 for the first ride. */
   ride: number;
   rug: number;
+  /** Half its length and width when it lies flat. */
+  fullHx: number;
+  fullHy: number;
   fountain: number;
-  polisher: number;
   /** The first of the bodies that wait in the lifts. */
   cargo: number;
   score: number[];

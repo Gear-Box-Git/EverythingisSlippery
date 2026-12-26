@@ -1,14 +1,16 @@
 import { BIG_RUG, FOUNTAIN, LIFTS, lobby } from '../../maps/lobby';
 import { closestPoint, contains } from '../../sim/collide';
 import { KINDS } from '../../sim/kinds';
-import { PI, TAU, atan2, cos, len, sin } from '../../sim/math';
+import { PI, TAU, atan2, clamp, cos, len, sin } from '../../sim/math';
 import { dropCarried } from '../../sim/moves';
-import { DT, Surface, TICK_RATE } from '../../sim/tuning';
+import { giveGrippySock, runawayPolisher } from '../../sim/hazards';
+import { random } from '../../sim/random';
+import { DT, GRAVITY, RUG_FRICTION, Surface, TICK_RATE } from '../../sim/tuning';
 import { type Body, FLOOR, Pose, type World, addBody } from '../../sim/world';
-import type { GameMode, RoundSetup } from '../mode';
+import type { GameMode } from '../mode';
 import { cue } from './cues';
 import { Phase, stateOf } from './state';
-import { DUNK, EVENTS, POINTS, RUG } from './tuning';
+import { DUNK, EVENTS, POINTS, RUCK, RUG, SIZE_FOR, SOCK_BEHIND, START } from './tuning';
 
 /**
  * Last One on the Rug. The rug slides to the fountain in one short ride after
@@ -44,24 +46,27 @@ export const lastOnTheRug: GameMode = {
   },
 };
 
-function setup(w: World, round: RoundSetup): void {
+function setup(w: World): void {
   const none = () => w.players.map(() => 0);
   const waiting = (['luggageCart', 'butterDish', 'suitcase', 'suitcaseSmall', 'suitcase'] as const).map((kind) => {
     const b = addBody(w, kind, LIFTS[0], 0.6);
     b.alive = false;
     return b.id;
   });
-  const polisher = addBody(w, 'polisher', 15, 5.4);
-  polisher.alive = false;
+  // The more people, the more rug.
+  const rug = w.bodies.find((b) => b.kind === 'rug')!;
+  const size = SIZE_FOR[Math.min(w.players.length, SIZE_FOR.length - 1)];
+  rug.hx = BIG_RUG.hx * size;
+  rug.hy = BIG_RUG.hy * size;
   Object.assign(w.mode, {
-    seed: (Math.floor(Math.abs(round.seed)) % 2147483646) + 1,
     clock: 0,
     phase: Phase.Ride,
     since: 0,
     ride: 0,
-    rug: w.bodies.find((b) => b.kind === 'rug')!.id,
+    rug: rug.id,
+    fullHx: rug.hx,
+    fullHy: rug.hy,
     fountain: w.bodies.find((b) => b.kind === 'fountain')!.id,
-    polisher: polisher.id,
     cargo: waiting[0],
     score: none(),
     gained: none(),
@@ -89,17 +94,11 @@ function step(w: World): void {
     else startRide(w);
     return;
   }
+  ruckUp(w);
   pullRug(w);
   notePushes(w);
   dunk(w);
   watchRug(w);
-}
-
-/** A number from 0 to 1. The same seed always gives the same ones. */
-function chance(w: World): number {
-  const s = stateOf(w);
-  s.seed = (s.seed * 48271) % 2147483647;
-  return s.seed / 2147483647;
 }
 
 // --- A ride ----------------------------------------------------------------
@@ -117,11 +116,11 @@ function startRide(w: World): void {
   s.aloneTicks = 0;
   const rug = w.bodies[s.rug];
   still(rug);
-  Object.assign(rug, { x: BIG_RUG.x, y: BIG_RUG.y, angle: 0, vx: RUG.creepStart });
+  Object.assign(rug, { hx: s.fullHx, hy: s.fullHy, x: BIG_RUG.x, y: BIG_RUG.y, angle: 0, vx: RUG.creepStart });
 
   // Everyone goes round the rug, turned on a little each ride so nobody keeps the best place.
   const n = w.players.length;
-  const turn = ((s.ride - 1) * 2 * TAU) / 5 + chance(w) * 0.6;
+  const turn = ((s.ride - 1) * 2 * TAU) / 5 + random(w) * 0.6;
   w.players.forEach((p, i) => {
     dropCarried(w, i, 0);
     const b = w.bodies[p.body];
@@ -129,8 +128,8 @@ function startRide(w: World): void {
     still(b);
     Object.assign(b, {
       alive: true,
-      x: rug.x + cos(a) * 1.35,
-      y: rug.y + sin(a) * 0.95,
+      x: rug.x + cos(a) * rug.hx * START,
+      y: rug.y + sin(a) * rug.hy * START,
       z: rug.h,
       h: KINDS.player.h,
       vx: RUG.creepStart,
@@ -138,7 +137,7 @@ function startRide(w: World): void {
       ignore: -1,
       ignoreTicks: 0,
     });
-    p.facing = atan2(-sin(a) * 0.95, -cos(a) * 1.35);
+    p.facing = atan2(-sin(a) * rug.hy * START, -cos(a) * rug.hx * START);
     p.charge = -1;
     p.pose = Pose.Up;
     p.poseTicks = 0;
@@ -151,13 +150,31 @@ function startRide(w: World): void {
     s.on[i] = 1;
     s.shover[i] = -1;
   });
+  if (s.ride > 1) helpLast(w);
   cue(w, 'rideStart', rug.x);
 }
 
-/** How fast the rug makes for the fountain. It starts gently and gets worse. */
-export function creepSpeed(w: World): number {
+/** Whoever is alone in last place, and well behind, gets the grippy sock. */
+function helpLast(w: World): void {
+  const score = stateOf(w).score;
+  const least = Math.min(...score);
+  if (Math.max(...score) - least < SOCK_BEHIND || score.filter((x) => x === least).length > 1) return;
+  giveGrippySock(w, score.indexOf(least));
+}
+
+/** How fast the rug makes for the fountain, so many ticks into a ride. It starts gently and gets worse. */
+const creepSpeed = (since: number) => Math.min(RUG.creepMost, RUG.creepStart + RUG.creepGain * since * DT);
+/** How rucked up it is by then, from 0 to 1. */
+const ruckedUp = (since: number) => clamp((since * DT - RUCK.from) / RUCK.takes, 0, 1);
+
+
+/** The rug rucks up as it goes, so there is less and less of it to stand on. */
+function ruckUp(w: World): void {
   const s = stateOf(w);
-  return Math.min(RUG.creepMost, RUG.creepStart + RUG.creepGain * s.since * DT);
+  const rug = w.bodies[s.rug];
+  const k = ruckedUp(s.since);
+  rug.hx = s.fullHx * (1 - RUCK.along * k);
+  rug.hy = s.fullHy * (1 - RUCK.across * k);
 }
 
 /** The rug never forgets the fountain, however people steer it. */
@@ -168,9 +185,10 @@ function pullRug(w: World): void {
   const d = len(dx, dy);
   if (d === 0) return;
   const along = (rug.vx * dx + rug.vy * dy) / d;
-  const add = Math.max(0, Math.min(RUG.pull * DT, creepSpeed(w) - along));
-  rug.vx += (dx / d) * add;
-  rug.vy += (dy / d) * add;
+  // Balance friction, then close the gap in speed. Faster than that, it slides freely.
+  const pull = clamp(RUG_FRICTION * GRAVITY + (creepSpeed(stateOf(w).since) - along) / RUG.settle, 0, RUG.pull);
+  rug.pullX = (dx / d) * pull;
+  rug.pullY = (dy / d) * pull;
 }
 
 /** Metres between the rug and the fountain's rim. */
@@ -183,11 +201,19 @@ export function rugGap(w: World): number {
 
 /** Seconds until the rug gets there, if nobody pushes it. */
 export function fountainIn(w: World): number {
-  const rug = w.bodies[stateOf(w).rug];
-  const now = Math.max(creepSpeed(w), len(rug.vx, rug.vy) * 0.6);
-  // It speeds up steadily: gap = now * t + gain * t * t / 2.
-  const g = RUG.creepGain;
-  return (Math.sqrt(now * now + 2 * g * rugGap(w)) - now) / g;
+  const s = stateOf(w);
+  const rug = w.bodies[s.rug];
+  // Someone who has just steered the rug will soon see it settle back to its own speed.
+  let gap = rugGap(w);
+  let extra = len(rug.vx, rug.vy) - creepSpeed(s.since);
+  let t = 0;
+  for (; gap > 0 && t < 60 * 30; t += 6) {
+    // The front edge draws back a little as the rug rucks up.
+    const lost = s.fullHx * RUCK.along * (ruckedUp(s.since + t + 6) - ruckedUp(s.since + t));
+    gap += lost - (creepSpeed(s.since + t) + Math.max(0, extra)) * 6 * DT;
+    extra -= RUG_FRICTION * GRAVITY * 6 * DT;
+  }
+  return t * DT;
 }
 
 export function isOnRug(w: World, player: number): boolean {
@@ -232,7 +258,9 @@ function endRide(w: World, riders: number[]): void {
   for (const i of riders) award(w, i, points);
   s.phase = Phase.Result;
   s.since = 0;
-  const x = w.bodies[s.rug].x;
+  const rug = w.bodies[s.rug];
+  rug.pullX = rug.pullY = 0;
+  const x = rug.x;
   if (riders.length === 1) cue(w, 'rideWon', x, riders[0]);
   else cue(w, riders.length ? 'rideShared' : 'nobody', x);
 }
@@ -298,19 +326,25 @@ function lobbyEvents(w: World): void {
   const [cart, butter, ...cases] = [0, 1, 2, 3, 4].map((i) => w.bodies[s.cargo + i]);
   if (s.clock === EVENTS.roomService) {
     cue(w, 'lift', LIFTS[0]);
-    roll(cart, LIFTS[0], 0.75, EVENTS.cartSpeed, PI / 2 + (chance(w) - 0.5) * 0.3);
-    roll(butter, LIFTS[0], 1.6, EVENTS.cartSpeed * 1.1, PI / 2 + (chance(w) - 0.5) * 0.3);
+    roll(cart, LIFTS[0], 0.75, EVENTS.cartSpeed, PI / 2 + (random(w) - 0.5) * 0.3);
+    roll(butter, LIFTS[0], 1.6, EVENTS.cartSpeed * 1.1, PI / 2 + (random(w) - 0.5) * 0.3);
   }
   if (s.clock === EVENTS.luggage) {
     cue(w, 'lift', LIFTS[1]);
     cases.forEach((b, i) =>
-      roll(b, LIFTS[1] + (i - 1) * 0.7, 0.6, EVENTS.caseSpeed - i * 0.5, PI / 2 + 0.5 + (chance(w) - 0.5) * 0.4),
+      roll(b, LIFTS[1] + (i - 1) * 0.7, 0.6, EVENTS.caseSpeed - i * 0.5, PI / 2 + 0.5 + (random(w) - 0.5) * 0.4),
     );
+  }
+  if (s.clock === EVENTS.polisher) {
+    // Right down the middle, against the traffic.
+    cue(w, 'polisher', w.floor.width, -1);
+    const y = 3.4 + random(w) * 1.2;
+    runawayPolisher(w, { x: w.floor.width + 0.8, y: y + 2.4 }, { x: -0.8, y });
   }
   if (s.clock === EVENTS.bubbles) {
     cue(w, 'foam', FOUNTAIN.x);
     for (const [dx, dy] of [[-2.2, -1.4], [-2.6, 0.2], [-2.0, 1.6]])
-      w.floor.splat(FOUNTAIN.x + dx, FOUNTAIN.y + dy, EVENTS.foamRadius, Surface.Suds, s.seed % 7);
+      w.floor.splat(FOUNTAIN.x + dx, FOUNTAIN.y + dy, EVENTS.foamRadius, Surface.Suds, random(w) * 6);
   }
 }
 
