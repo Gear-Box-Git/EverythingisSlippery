@@ -356,7 +356,8 @@ function updateGrab(w: World, index: number, held: number, pressed: number): voi
   }
 }
 
-function pickUp(w: World, index: number, item: Body): void {
+/** Puts an item in a player's hands. They may still be hanging on to something. */
+export function pickUp(w: World, index: number, item: Body): void {
   const p = w.players[index];
   const b = bodyOf(w, p);
   // Catching something heavy that is moving takes you with it.

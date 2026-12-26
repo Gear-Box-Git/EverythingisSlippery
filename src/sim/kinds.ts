@@ -70,14 +70,16 @@ const kinds = {
 
   // Museum.
   pillar: { r: 0.38, h: 3, mass: 0, post: true },
-  plinth: { hx: 0.36, hy: 0.36, h: 0.85, mass: 0 },
+  plinth: { hx: 0.36, hy: 0.36, h: 0.85, mass: 0, platformGrip: 0.5 },
   goldenDuck: { r: 0.26, h: 0.5, mass: 12 },
   vase: { r: 0.2, h: 0.62, mass: 8 },
   bust: { r: 0.22, h: 0.6, mass: 14 },
   armour: { r: 0.3, h: 1.5, mass: 30 },
   glassCase: { hx: 0.55, hy: 0.4, h: 1.15, mass: 0 },
-  bench: { hx: 0.75, hy: 0.25, h: 0.45, mass: 28, gap: 0.3 },
+  bench: { hx: 0.75, hy: 0.25, h: 0.45, mass: 28, gap: 0.3, platformGrip: 0.35 },
   ropePost: { r: 0.16, h: 0.9, mass: 12 },
+  /** The night guard. src/modes/night-shift moves his feet. */
+  guard: { r: 0.38, h: 1.35, mass: 55 },
   laserPost: { r: 0.09, h: 0.95, mass: 0, post: true },
 
   // Hotel lobby.

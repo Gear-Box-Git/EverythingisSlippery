@@ -10,8 +10,8 @@ import { restaurantProps } from './restaurant';
 import { sharedProps } from './shared';
 import { supermarketProps } from './supermarket';
 
-/** Players and walls have their own files. */
-const MODELS: Record<Exclude<Kind, 'player' | 'wall'>, Builder> = {
+/** Players and walls have their own files, and the guard is drawn by src/ui/modes/nightShift.ts. */
+const MODELS: Record<Exclude<Kind, 'player' | 'wall' | 'guard'>, Builder> = {
   ...sharedProps,
   ...restaurantProps,
   ...supermarketProps,
@@ -21,4 +21,4 @@ const MODELS: Record<Exclude<Kind, 'player' | 'wall'>, Builder> = {
 };
 
 export const modelFor = (b: Body): THREE.Object3D | null =>
-  b.kind === 'player' || b.kind === 'wall' ? null : compact(MODELS[b.kind](b));
+  b.kind === 'player' || b.kind === 'wall' || b.kind === 'guard' ? null : compact(MODELS[b.kind](b));
