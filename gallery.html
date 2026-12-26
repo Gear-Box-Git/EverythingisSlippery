@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Everything Is Slippery: gallery</title>
+    <style>
+      body { margin: 0; overflow: hidden; font: 600 14px Figtree, system-ui, sans-serif; background: #17121f; }
+      canvas { display: block; width: 100vw; height: 100vh; }
+      nav { position: fixed; inset: 10px auto auto 10px; display: flex; flex-wrap: wrap; gap: 6px; max-width: calc(100vw - 20px); }
+      nav a { background: #fff; color: #17121f; border: 2px solid #17121f; border-radius: 8px; padding: 3px 9px; text-decoration: none; }
+      nav a:hover, nav a:focus-visible { background: #ffd21f; }
+      .tag { position: fixed; transform: translate(-50%, 0); background: #17121f; color: #fff; border-radius: 99px; padding: 1px 9px; font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <nav id="links"></nav>
+    <script type="module" src="/src/gallery/main.ts"></script>
+  </body>
+</html>
