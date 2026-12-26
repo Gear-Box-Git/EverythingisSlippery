@@ -77,6 +77,9 @@ export class Play implements Screen {
 
   constructor(private readonly o: PlayOptions) {
     this.board = new Scoreboard(o.session.seats.length);
+    this.board.rounds.push(...o.session.earlier);
+    this.round = this.board.rounds.length;
+    this.step = this.round * 2;
     pick(this.el, '.pause').onclick = () => this.pause();
     o.session.onEnd = (reason) => this.ended(reason);
     document.addEventListener('visibilitychange', this.onHide);
@@ -319,6 +322,7 @@ export class Play implements Screen {
     const result = mode.result(w);
     if (!result) return;
     this.phase = 'results';
+    this.shout.textContent = '';
     if (mode.kind === 'lesson') {
       setHtml(
         this.sheet,
@@ -334,6 +338,7 @@ export class Play implements Screen {
     }
     const before = this.board.totals;
     const played = this.board.add(mode, result);
+    this.o.session.record(played);
     const status = w.players.map((_, i) => mode.status(w, i));
     this.sheetFor(played, before, status);
     app.audio.music('results');

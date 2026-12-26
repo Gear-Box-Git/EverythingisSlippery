@@ -270,9 +270,10 @@ export class Room {
   private start(setup: Json, wanted: number[] | undefined, now: number): void {
     const all: RoundSeat[] = this.members.flatMap((m) => m.seats.map((s) => ({ id: s.id, member: m.id, profile: s.profile })));
     const seats = Array.isArray(wanted)
-      ? wanted.map((id) => all.find((s) => s.id === id)).filter((s, i, list): s is RoundSeat => !!s && list.indexOf(s) === i)
+      ? // Someone who left in the middle of a match keeps their number, and their character just stands there.
+        [...new Set(wanted)].slice(0, MAX_SEATS).map((id) => all.find((s) => s.id === id) ?? { id: Number(id), member: -1, profile: null })
       : all;
-    if (!seats.length) return;
+    if (!seats.some((s) => s.member >= 0)) return;
     const parts: Part[] = [...new Set(seats.map((s) => s.member))].map((member) => {
       const players = seats.flatMap((s, i) => (s.member === member ? [i] : []));
       return {

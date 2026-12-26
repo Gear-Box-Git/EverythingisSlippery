@@ -1,4 +1,5 @@
 import type { GameMode, RoundSetup } from '../modes/mode';
+import type { Played } from './match';
 import type { Input, World } from '../sim/world';
 
 /** One place in the match. Its position in the list is the player number in the World. */
@@ -60,6 +61,10 @@ export interface Session {
    * or when the rest have waited long enough. `step` counts up through the match.
    */
   moveOn(step: number): Promise<void>;
+  /** Rounds that were played before this computer came back to the match. */
+  readonly earlier: readonly Played[];
+  /** Keeps a finished round for anyone who drops out and comes back. */
+  record(played: Played): void;
   leave(): void;
   /** Called if the match can't go on, with a reason to show. */
   onEnd: ((reason: string) => void) | null;

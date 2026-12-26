@@ -668,3 +668,20 @@ input[type='text'] {
     animation: none;
   }
 }
+
+/* --- Online --- */
+.online-card label {
+  display: grid;
+  gap: 4px;
+}
+.code-input {
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+}
+.error {
+  color: #b80f43;
+  font-weight: 800;
+}
+.error:empty {
+  display: none;
+}

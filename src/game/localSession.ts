@@ -64,5 +64,7 @@ export class LocalSession implements Session {
   moveOn(): Promise<void> {
     return Promise.resolve();
   }
+  readonly earlier = [];
+  record(): void {}
   leave(): void {}
 }
