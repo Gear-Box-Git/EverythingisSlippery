@@ -4,7 +4,8 @@ import { SHOP } from '../../maps/supermarket';
 import { trolleyDerby } from '../../modes/trolleyDerby';
 import { News, RULES, basketOf, derby } from '../../modes/trolleyDerby/rules';
 import { LOOKS } from '../../render/looks';
-import { canvasTexture } from '../../render/materials';
+import { canvasTexture, compact } from '../../render/materials';
+import { checkoutBanner } from '../../render/rooms/supermarket';
 import { TICK_RATE } from '../../sim/tuning';
 import type { World } from '../../sim/world';
 import './trolley-derby.css';
@@ -57,7 +58,7 @@ class Badge {
     this.texture = canvasTexture(160, 96, () => {});
     this.canvas = this.texture.image as HTMLCanvasElement;
     this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.texture, depthTest: false, toneMapped: false }));
-    this.sprite.scale.set(0.8, 0.48, 1);
+    this.sprite.scale.set(0.7, 0.42, 1);
     this.sprite.renderOrder = 20;
   }
 
@@ -87,6 +88,12 @@ class Badge {
     this.texture.needsUpdate = true;
   }
 
+  redraw(): void {
+    const items = this.shown;
+    this.shown = -1;
+    if (items >= 0) this.show(items);
+  }
+
   dispose(): void {
     this.texture.dispose();
     this.sprite.material.dispose();
@@ -108,10 +115,15 @@ function show({ view, root, looks }: ShowContext): ModeShow {
   for (const x of [5, 8.5, 12]) extras.add(arrow(x, front, 0));
   for (const x of [6, 10, 14]) extras.add(arrow(x, middle, Math.PI), arrow(x, back, Math.PI));
   extras.add(arrow(19.8, 9.2, -Math.PI / 2), arrow(2.2, 9.2, Math.PI / 2));
+  const banner = checkoutBanner(SHOP.depth - SHOP.frontShelf - 0.35);
+  banner.position.set(SHOP.gate, 0, front + 0.17);
+  extras.add(compact(banner));
   view.stage.scene.add(extras);
 
   const look = (i: number) => LOOKS[(looks[i] ?? i) % LOOKS.length];
   const badges: Badge[] = [];
+  // Numbers drawn before the lettering has loaded would keep the wrong one.
+  void document.fonts.load("52px 'Bowlby One'").then(() => badges.forEach((b) => b.redraw()));
 
   return {
     draw(w: World) {

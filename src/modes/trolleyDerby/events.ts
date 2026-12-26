@@ -18,7 +18,7 @@ export const TIMES = {
   sockFrom: 18,
   sockBehind: 5,
 };
-const FREEZER = { mass: 70, speed: 1.3 };
+const FREEZER = { mass: 70, speed: 2.2 };
 
 const cue = (w: World, name: string, x: number, y: number, player = -1, value = 0) =>
   w.events.push({ type: 'cue', cue: name, player, x, y, value });
