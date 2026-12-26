@@ -211,7 +211,7 @@ class Swimmer {
     const skin = gloss(look.skin, 0.3, 0.7);
     const bean = mesh(new THREE.SphereGeometry(0.37, 32, 24), skin, 0, -0.02, 0);
     bean.scale.y = 1.25;
-    const seat = mesh(new THREE.SphereGeometry(0.378, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.47), gloss(look.trousers, 0.4, 0.5), 0, 0, 0);
+    const seat = mesh(new THREE.SphereGeometry(0.378, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.47), gloss(0x1f1a26, 0.4, 0.5), 0, 0, 0);
     seat.scale.y = 1.25;
     this.object.add(bean, seat);
 
@@ -222,7 +222,7 @@ class Swimmer {
       const foot = mesh(new THREE.CapsuleGeometry(0.095, 0.13, 6, 16), gloss(0xffffff, 0.6, 0.2), 0, 0.47, 0.07);
       foot.rotation.x = Math.PI / 2;
       leg.add(
-        mesh(new THREE.CylinderGeometry(0.088, 0.1, 0.2, 18), gloss(look.trousers, 0.4, 0.5), 0, 0.06, 0),
+        mesh(new THREE.CylinderGeometry(0.088, 0.1, 0.2, 18), gloss(0x1f1a26, 0.4, 0.5), 0, 0.06, 0),
         mesh(new THREE.CylinderGeometry(0.082, 0.086, 0.3, 18), knit, 0, 0.28, 0),
         foot,
       );
@@ -231,7 +231,7 @@ class Swimmer {
       arm.position.set(side * 0.36, -0.05, 0.05);
       arm.add(
         mesh(new THREE.CapsuleGeometry(0.07, 0.24, 6, 12), skin, 0, 0.14, 0),
-        mesh(new THREE.SphereGeometry(0.105, 18, 14), gloss(look.hands, 0.3, 0.7), 0, 0.33, 0),
+        mesh(new THREE.SphereGeometry(0.105, 18, 14), gloss(0xffffff, 0.3, 0.7), 0, 0.33, 0),
       );
       this.arms.push(arm);
       this.object.add(leg, arm);

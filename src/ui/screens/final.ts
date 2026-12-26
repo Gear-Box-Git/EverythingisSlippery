@@ -28,7 +28,6 @@ export class Final implements Screen {
   private readonly spots: { x: number; height: number }[];
   private landed = 0;
   private time = 0;
-  private hop = 0;
 
   constructor(
     private readonly app: App,
@@ -101,14 +100,17 @@ export class Final implements Screen {
       this.tags[k].hidden = false;
       this.landed++;
       this.app.audio.ui(k === 0 ? 'win' : 'place');
-    }
-    // The winners can't keep still.
-    this.hop -= dt;
-    if (this.landed === n && this.hop < 0) {
-      this.hop = 0.75;
-      this.order.forEach((i, k) => {
-        if (this.board.places[i] === 1 && Math.random() < 0.8) this.show.hop(k, 2.6);
-      });
+      if (this.landed === n) {
+        const { places, team, rounds } = this.board;
+        const lost = team && !rounds.some((r) => r.result.won);
+        const last = Math.max(...places);
+        this.order.forEach((i, at) => {
+          const first = places[i] === 1 && !lost;
+          this.show.pose(at, first ? (at % 2 ? 'dance' : 'cheer') : lost ? 'shrug' : places[i] === last ? 'sad' : 'wave');
+          if (first) this.show.pop(at);
+        });
+        this.show.party = !lost;
+      }
     }
     this.show.draw(dt);
     this.tags.forEach((t, k) => {

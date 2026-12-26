@@ -62,7 +62,7 @@ try {
   await host.waitForFunction((n) => (window as unknown as Win).room.state.seats.length === n, players, { timeout: 60_000 });
 
   for (const [i, mode] of modes.entries()) {
-    const setup: OnlineSetup = { mode, round: i, seed: 1000 + i, grippy: i ? 0 : -1 };
+    const setup: OnlineSetup = { mode, round: i, seed: 1000 + i, grippy: i ? 0 : -1, countIn: 0 };
     await host.evaluate((s) => (window as unknown as Win).room.startRound(s as never), setup);
     await new Promise((r) => setTimeout(r, seconds * 1000));
     await host.evaluate(() => (window as unknown as Win).room.endRound());

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Seen } from '../game/registry';
 import type { GameMap } from '../maps/map';
 import { type Forecast, forecast } from '../sim/predict';
-import { Surface } from '../sim/tuning';
+import { Surface, TICK_RATE } from '../sim/tuning';
 import { AIR, type Body, type World } from '../sim/world';
 import { Character } from './character';
 import { Effects } from './effects';
@@ -96,7 +96,7 @@ export class GameView {
         const b = w.bodies[p.body];
         const dx = Math.cos(p.facing);
         const dy = Math.sin(p.facing);
-        this.effects.jet(b.x + dx * 0.65, b.z + 0.8, b.y + dy * 0.65, dx, dy, 0xffffff);
+        this.effects.foam(b.x + dx * 0.65, b.z + 0.8, b.y + dy * 0.65, dx, dy, 1 / TICK_RATE);
       } else if (e.type === 'spill') this.effects.burst(e.x, 0.15, e.y, 22, 2.4, SPILL_COLOUR[e.surface], 0.09, 3);
     }
   }
@@ -142,6 +142,7 @@ export class GameView {
       const b = w.bodies[p.body];
       const s = at(b);
       this.characters[i].object.visible = b.alive;
+      this.characters[i].setGrippySock(p.grippy > 0);
       this.characters[i].update(w, p, b, s.x, s.y, s.z, p.facing, dt, this.time);
       const f = this.forecasts[i] ?? null;
       const other = f?.other ? w.bodies[f.other.body] : undefined;

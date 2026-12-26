@@ -137,14 +137,13 @@ export class Choose implements Screen {
           : `<p class="away">${s.connected ? 'On another computer' : 'Lost the connection'}</p>`;
         const arrow = (way: 'left' | 'right') =>
           s.device && !s.ready ? `<button class="arrow" data-do="${way}" data-seat="${i}" aria-label="${way === 'left' ? 'Previous' : 'Next'} character">${way === 'left' ? '‹' : '›'}</button>` : '<span></span>';
-        const about = (look as { about?: string }).about;
         el.className = `slot ${s.ready ? 'ready' : ''}`;
         el.style.setProperty('--c', look.colour);
         setHtml(
           el,
           `<div class="card">
             <div class="who">${arrow('left')}<b class="big">${esc(s.name)}</b>${arrow('right')}</div>
-            ${about ? `<p class="about">${esc(about)}</p>` : ''}
+            <p class="about">${esc(look.title)}</p>
             ${mine}
             ${s.device ? `<button class="tick" data-do="ready" data-seat="${i}">${s.ready ? 'Ready!' : `${esc(k!.shove.split(' or ')[0])} when ready`}</button>` : `<span class="tick">${s.ready ? 'Ready!' : 'Choosing'}</span>`}
           </div>`,
@@ -152,6 +151,7 @@ export class Choose implements Screen {
         // Someone new in this place drops in. The same person in other clothes hops.
         if (this.shown[i] !== s.device) this.show.set(i, null);
         this.show.set(i, { look: s.look, x: placeX(i), height: 0 });
+        this.show.pose(i, s.ready ? 'cheer' : 'idle');
       }
       this.shown[i] = s ? s.device : undefined;
     });

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { type Player, type World, addPlayer, createWorld } from '../sim/world';
-import { Character } from './character';
+import { Character, type ShowPose } from './character';
+import { Effects } from './effects';
 import { LOOKS, type Outfit } from './looks';
 import { gloss, mesh } from './materials';
 import { Stage } from './stage';
@@ -20,21 +20,23 @@ const D = 16;
 
 interface Shown extends Stand {
   character: Character;
-  player: Player;
+  /** What they do once they stand. */
+  pose: ShowPose;
   box: THREE.Object3D | null;
   /** Height above where they stand, for hops and for dropping in. */
   up: number;
   speed: number;
-  turn: number;
 }
 
 /** Characters on show in front of a plain backdrop, for choosing one and for the podium. */
 export class Showcase {
   readonly stage: Stage;
-  private readonly world: World = createWorld(W, D);
   private readonly shown: (Shown | null)[] = [];
   private readonly front: number;
   private time = 0;
+  private readonly effects = new Effects();
+  /** Paper keeps falling while this is on. */
+  party = false;
 
   constructor(canvas: HTMLCanvasElement, colour: number, camera: { width: number; look: number; up: number }) {
     this.stage = new Stage(canvas, W, D);
@@ -45,7 +47,7 @@ export class Showcase {
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(W / 2, 0, D / 2);
     floor.receiveShadow = true;
-    scene.add(floor);
+    scene.add(floor, this.effects.object);
     this.stage.frameWith((c) => {
       // Wide enough for everyone, whatever the shape of the window.
       const half = Math.tan(THREE.MathUtils.degToRad(c.fov / 2));
@@ -60,12 +62,11 @@ export class Showcase {
     const old = this.shown[place];
     if (old && stand && old.look === stand.look && old.x === stand.x && old.height === stand.height) return;
     if (old) {
-      this.stage.scene.remove(old.character.object);
+      old.character.dispose();
       if (old.box) this.stage.scene.remove(old.box);
     }
     this.shown[place] = null;
     if (!stand) return;
-    const player = addPlayer(this.world, W / 2 + stand.x, this.front, Math.PI / 2);
     const character = new Character(LOOKS[stand.look % LOOKS.length], stand.outfit ?? 'waiter');
     this.stage.scene.add(character.object);
     let box: THREE.Object3D | null = null;
@@ -75,18 +76,24 @@ export class Showcase {
       this.stage.scene.add(box);
     }
     // A newcomer drops in. Someone who only changed clothes gives a hop.
-    this.shown[place] = { ...stand, character, player, box, up: old ? 0 : 2.6, speed: old ? 2.2 : 0, turn: 0 };
+    this.shown[place] = { ...stand, character, pose: 'idle', box, up: old ? 0 : 2.6, speed: old ? 2.2 : 0 };
   }
 
   hop(place: number, speed = 3): void {
     const s = this.shown[place];
     if (!s || s.up > 0.05) return;
     s.speed = speed;
-    s.character.thrust();
   }
 
-  character(place: number): Character | null {
-    return this.shown[place]?.character ?? null;
+  pose(place: number, pose: ShowPose): void {
+    const s = this.shown[place];
+    if (s) s.pose = pose;
+  }
+
+  /** A popper goes off over someone. */
+  pop(place: number): void {
+    const s = this.shown[place];
+    if (s) this.effects.confetti(W / 2 + s.x, s.height + 1.3, this.front + 0.3);
   }
 
   /** Where a place is on the screen, in pixels: `height` metres above the feet. */
@@ -101,16 +108,19 @@ export class Showcase {
       s.speed -= 9.8 * dt;
       s.up += s.speed * dt;
       if (s.up < 0) {
-        if (s.speed < -2) s.character.jolt(-s.speed);
+        if (s.speed < -2) {
+          s.character.jolt(-s.speed);
+          this.effects.puff(W / 2 + s.x, s.height + 0.08, this.front, 7, 0.13);
+        }
         s.up = 0;
         s.speed = 0;
       }
-      const b = this.world.bodies[s.player.body];
-      const z = s.height + s.up;
-      b.z = z;
-      const sway = Math.sin(this.time * 1.3 + i * 1.7) * 0.25;
-      s.character.update(this.world, s.player, b, b.x, b.y, z, Math.PI / 2 + sway, dt, this.time + i);
+      s.character.object.position.set(W / 2 + s.x, s.height + s.up, this.front);
+      s.character.object.rotation.y = Math.sin(this.time * 0.9 + i * 1.7) * 0.18;
+      s.character.show(s.up > 0.5 ? 'dizzy' : s.pose, dt, this.time + i * 0.7);
     });
+    if (this.party) this.effects.confettiRain(W, D, dt);
+    this.effects.update(dt);
     this.stage.render();
   }
 

@@ -7,22 +7,14 @@ import { type NightState, Mood, state, ticks } from '../../modes/night-shift/sta
 import { ALARM, GUARD, PULL } from '../../modes/night-shift/tuning';
 import { Character } from '../../render/character';
 import { Effects } from '../../render/effects';
-import type { Look } from '../../render/looks';
+import { LOOKS, type Look } from '../../render/looks';
 import { canvasTexture, gloss, mesh, metal } from '../../render/materials';
 import { type Body, type Player, Pose, type World } from '../../sim/world';
 
 const PINK = 0xff3d78;
 const TEAL = 0x2fe0cf;
-const GUARD_LOOK: Look = {
-  name: 'Guard',
-  colour: '#2b7ff0',
-  skin: 0x2b7ff0,
-  trousers: 0x1c2f8f,
-  hands: 0x2b7ff0,
-  sock: 0xff7a2e,
-  hat: 'none',
-  neck: 'tie',
-};
+/** Nobody plays as the guard, and the uniform tells them apart from Blue. */
+const GUARD_LOOK: Look = { ...LOOKS[2], name: 'Guard' };
 
 /** Light that adds to whatever is behind it. */
 const glow = (color: number, opacity = 1) =>
