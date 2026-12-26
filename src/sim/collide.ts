@@ -76,6 +76,8 @@ export function contains(b: Body, x: number, y: number): boolean {
   const dx = x - b.x;
   const dy = y - b.y;
   if (b.r > 0) return dx * dx + dy * dy < b.r * b.r;
+  // Save the turning for points that could be inside.
+  if (dx * dx + dy * dy > b.hx * b.hx + b.hy * b.hy) return false;
   const c = cos(b.angle);
   const s = sin(b.angle);
   return Math.abs(dx * c + dy * s) < b.hx && Math.abs(dy * c - dx * s) < b.hy;
