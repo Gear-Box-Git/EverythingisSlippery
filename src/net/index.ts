@@ -49,3 +49,14 @@ export async function joinRoom(typed: string, seats: Json[]): Promise<Room> {
 
 /** After a refresh, goes back to the room this tab was in. Null when there is none. */
 export const resumeRoom = (): Promise<Room | null> => Room.resume(options());
+
+/** The address that others on the home network can open, or null when this page can't tell. */
+export async function homeAddress(): Promise<string | null> {
+  try {
+    const list: unknown = await (await fetch('/where')).json();
+    return Array.isArray(list) && typeof list[0] === 'string' ? list[0] : null;
+  } catch {
+    // The page came from somewhere else, such as `npm run dev`.
+    return null;
+  }
+}
