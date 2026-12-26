@@ -3,7 +3,7 @@ export const ROUND_SECONDS = 90;
 
 export const POINTS = { duck: 500, bust: 200, vase: 150 };
 /** Shared points for one, two and three stars. One star is always one duck. Spare hands can carry more. */
-export const starsFor = (players: number): readonly number[] => (players <= 3 ? [500, 1000, 1500] : [500, 1200, 1900]);
+export const starsFor = (players: number): readonly number[] => (players <= 3 ? [500, 1000, 2000] : [500, 1300, 2400]);
 
 export const PULL = {
   /** How far a free hand stretches from the middle of a thief to the middle of the duck. */
