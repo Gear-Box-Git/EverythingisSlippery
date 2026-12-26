@@ -1,0 +1,99 @@
+import { dinnerRushMap } from '../../maps/dinnerRush';
+import { pileOf } from '../../sim/moves';
+import { TICK_RATE } from '../../sim/tuning';
+import type { GameMode } from '../mode';
+import { runOrders, serveTables, tidyFood } from './orders';
+import { type RushState, rush } from './state';
+import { cue, loadTray, stowTray, swayPile } from './tray';
+import { RUSH } from './tuning';
+
+export const dinnerRush: GameMode = {
+  id: 'dinner-rush',
+  name: 'Dinner Rush',
+  kind: 'contest',
+  tagline: 'Carry orders from the hatch to the right table, in socks.',
+  rules: [
+    'Hold Grab at the hatch to pile up dishes. Let go when you dare.',
+    'Slide past a table that wants them. Each extra dish in one trip earns more.',
+    'Only what is still on the tray counts.',
+  ],
+  map: dinnerRushMap,
+  minPlayers: 2,
+
+  setup(w, { seed }) {
+    const players = () => w.players.map(() => 0);
+    const table = w.bodies.filter((b) => b.kind === 'table').map((b) => b.id);
+    const tables = () => table.map(() => 0);
+    const m: RushState = {
+      random: 1 + (Math.abs(seed) % 2147483645),
+      left: RUSH.round,
+      nextOrder: RUSH.firstOrders,
+      lastTable: -1,
+      servedTotal: 0,
+      score: players(),
+      trip: players(),
+      loading: players(),
+      serveWait: players(),
+      fallWait: players(),
+      leanX: players(),
+      leanY: players(),
+      leanVx: players(),
+      leanVy: players(),
+      lastVx: players(),
+      lastVy: players(),
+      table,
+      want: tables(),
+      asked: tables(),
+      still: tables(),
+      due: tables(),
+      span: tables(),
+      food: w.bodies.map(() => 0),
+      owner: w.bodies.map(() => -1),
+      timer: w.bodies.map(() => 0),
+    };
+    // Seeds next to each other start out alike, so stir them first.
+    for (let i = 0; i < 5; i++) m.random = (m.random * 48271) % 2147483647;
+    w.mode = m;
+  },
+
+  step(w) {
+    const m = rush(w);
+    // Socks thrown since the last tick are bodies too.
+    while (m.food.length < w.bodies.length) {
+      m.food.push(0);
+      m.owner.push(-1);
+      m.timer.push(0);
+    }
+    const playing = m.left > 0;
+    if (playing) {
+      m.left--;
+      runOrders(w);
+    }
+    w.players.forEach((_, i) => {
+      if (playing) {
+        loadTray(w, i);
+        serveTables(w, i);
+      }
+      swayPile(w, i);
+      stowTray(w, i);
+    });
+    tidyFood(w);
+    if (!playing) return;
+    if (m.left === RUSH.lastOrders) cue(w, 'last-orders', -1, HALF.x, HALF.y);
+    if (m.left === 0) cue(w, 'time-up', -1, HALF.x, HALF.y);
+  },
+
+  result(w) {
+    const m = rush(w);
+    if (m.left > 0) return null;
+    const n = m.servedTotal;
+    return { scores: m.score.slice(), headline: n === 1 ? '1 dish made it to a table' : `${n} dishes made it to a table` };
+  },
+  timeLeft: (w) => rush(w).left / TICK_RATE,
+  status(w, i) {
+    const n = pileOf(w, i).length;
+    return `${rush(w).score[i]}${n ? ` · ${n} on the tray` : ''}`;
+  },
+};
+
+const HALF = { x: dinnerRushMap.width / 2, y: dinnerRushMap.depth / 2 };
