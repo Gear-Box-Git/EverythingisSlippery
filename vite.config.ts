@@ -19,7 +19,7 @@ const rooms: Plugin = {
   async configureServer(server) {
     if (!server.httpServer || process.env.VITEST) return;
     const { attachRooms } = (await server.ssrLoadModule('/server/attach.ts')) as typeof import('./server/attach.ts');
-    const { stop } = attachRooms(server.httpServer);
+    const { stop } = attachRooms(server.httpServer, console.log, true);
     server.httpServer.on('close', stop);
   },
 };

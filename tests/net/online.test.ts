@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { hashWorld } from '../../src/sim/world';
 import { type Line, Network, PERFECT, Player, practiceRules } from './network';
-import { Room } from '../../src/net/room';
+import { packCheck } from '../../src/net/protocol';
+import { Room, type Socket } from '../../src/net/room';
+import { Room as ServerRoom } from '../../server/room';
 
 const GOOD: Line = { delay: 20, jitter: 5, loss: 0 };
 const FAR: Line = { delay: 90, jitter: 15, loss: 0 };
@@ -292,3 +294,156 @@ function fakeStore() {
     removeItem: (k: string) => void data.delete(k),
   };
 }
+
+describe('things that once went wrong', () => {
+  const still = (host: Player, player: number, ticks: number) => {
+    const { log, width, settled } = (host.start!.play as unknown as { rollback: { log: Uint8Array; width: number; settled: number } }).rollback;
+    let n = 0;
+    for (let t = settled - ticks; t < settled; t++) if (!log[t * width + player * 3] && !log[t * width + player * 3 + 1]) n++;
+    return n;
+  };
+
+  it.each([150, 250, 400])('recovers when the delay jumps to %i ms each way, and again when it drops', async (delay) => {
+    const host = await net.join('new', PERFECT);
+    const far = await net.join(host.room.state.code, GOOD);
+    await begin(host);
+    await net.run(4000);
+    far.line = { delay, jitter: 10, loss: 0 };
+    await net.run(8000);
+    expect(still(host, 1, 180)).toBeLessThan(5);
+    far.line = GOOD;
+    await net.run(12_000);
+    expect(average(far.aheads.slice(-60))).toBeLessThan(8);
+    expect(still(host, 1, 180)).toBeLessThan(5);
+    await finish();
+  });
+
+  it('lets everyone hear what the others do', async () => {
+    const host = await net.join('new', PERFECT);
+    await net.join(host.room.state.code, BAD);
+    await begin(host);
+    await net.join(host.room.state.code, GOOD, 0);
+    const from = 200;
+    await net.run(20_000);
+    await finish();
+    const rules = practiceRules(null, 2);
+    const w = rules.start();
+    const r = (host.start!.play as unknown as { rollback: { log: Uint8Array; inputs(l: Uint8Array, at: number): never[]; settled: number } }).rollback;
+    const missed: Record<string, number> = {};
+    for (let t = 0; t < r.settled - 60; t++) {
+      rules.step(w, r.inputs(r.log, t * 6));
+      if (t < from) continue;
+      for (const e of w.events)
+        net.players.forEach((p, i) => {
+          const heard = p.events.some((h) => h.e.type === e.type && (h.e as { player?: number }).player === (e as { player?: number }).player && Math.abs(h.tick - t) < 45);
+          if (!heard) missed[`${i} ${e.type}`] = (missed[`${i} ${e.type}`] ?? 0) + 1;
+        });
+    }
+    // A long stall is allowed to swallow a sound or two.
+    expect(Object.values(missed).reduce((a, b) => a + b, 0), JSON.stringify(missed)).toBeLessThan(3);
+  });
+
+  it('shows the end of the round to someone who was away for it', async () => {
+    const host = await net.join('new', GOOD);
+    const away = await net.join(host.room.state.code, GOOD);
+    await begin(host);
+    await net.run(3000);
+    away.reachable = false;
+    away.cut();
+    await net.run(2000);
+    host.room.endRound();
+    await net.run(1000);
+    away.reachable = true;
+    await finish();
+  });
+
+  it('keeps what you asked for while the connection was down', async () => {
+    const host = await net.join('new', GOOD);
+    const guest = await net.join(host.room.state.code, GOOD);
+    await begin(host);
+    guest.cut();
+    guest.room.setSeats([{ name: 'a' }, { name: 'b' }]);
+    await net.run(2000);
+    expect(host.room.state.seats).toHaveLength(3);
+    guest.cut();
+    await net.run(50);
+    guest.room.leave();
+    await net.run(1000);
+    expect(host.room.state.seats).toHaveLength(1);
+    host.cut();
+    host.room.endRound();
+    await net.run(2000);
+    expect(host.room.state.phase).toBe('lobby');
+  });
+
+  it('keeps the ids of the players who stay when one on the same computer goes', async () => {
+    const host = await net.join('new', GOOD, 3);
+    const [a, b, c] = host.room.mySeats;
+    host.room.removeSeat(a.id);
+    await net.run(200);
+    expect(host.room.mySeats.map((s) => [s.id, s.profile])).toEqual([[b.id, b.profile], [c.id, c.profile]]);
+  });
+
+  it('puts up with a connection that stalls and then sends everything at once', async () => {
+    const host = await net.join('new', PERFECT);
+    const guest = await net.join(host.room.state.code, PERFECT);
+    await begin(host);
+    const socket = (guest.room as unknown as { socket: Socket }).socket;
+    const { send } = socket;
+    const stuck: (string | Uint8Array<ArrayBuffer>)[] = [];
+    socket.send = (d) => void stuck.push(typeof d === 'string' ? d : d.slice());
+    await net.run(4500);
+    socket.send = send;
+    for (const d of stuck) send(d);
+    await net.run(2000);
+    expect(guest.closed).toBe('');
+    await finish();
+  });
+});
+
+describe('hostile messages', () => {
+  const conn = () => {
+    const got: string[] = [];
+    let open = true;
+    return { got, get open() { return open; }, send: (d: string | Uint8Array) => void (typeof d === 'string' && got.push(d)), close: () => void (open = false) };
+  };
+  const hello = (seats: unknown) => JSON.stringify({ t: 'hello', protocol: 1, build: 'x', seats });
+  const deep = '['.repeat(30_000) + ']'.repeat(30_000);
+
+  it.each([
+    ['{"t":"hello","protocol":1,"build":{"toString":1,"valueOf":1},"seats":[]}'],
+    [`{"t":"hello","protocol":1,"build":"x","seats":[${deep}]}`],
+    ['{"t":"hello"}', hello([1]), 'null'],
+    [hello([1]), '{"t":"ping","at":{"toString":1,"valueOf":1}}'],
+    [hello([1]), `{"t":"shared","shared":${deep}}`],
+    [hello([1]), `{"t":"start","setup":${deep}}`],
+    [hello([1]), '{"t":"seats","seats":{"length":3}}'],
+  ])('only hurt the sender (%#)', (...messages) => {
+    const room = new ServerRoom('BCDF', 0);
+    const bad = conn();
+    for (const m of messages) room.message(bad, m, 0);
+    room.tick(100);
+    const good = conn();
+    room.message(good, hello([1]), 100);
+    expect(good.open).toBe(true);
+  });
+
+  it('a watcher can’t get a player thrown out, and watchers don’t pile up', () => {
+    const room = new ServerRoom('BCDF', 0);
+    const [host, good, evil] = [conn(), conn(), conn()];
+    room.message(host, hello([1]), 0);
+    room.message(good, hello([1]), 0);
+    room.message(evil, hello([]), 0);
+    room.message(host, '{"t":"start","setup":null}', 0);
+    for (const c of [host, good]) room.message(c, '{"t":"loaded","round":1}', 0);
+    let t = 0;
+    for (let k = 1; k <= 6; k++) {
+      for (let i = 0; i < 125; i++) room.tick((t += 1000 / 60));
+      for (const [c, hash] of [[evil, 5], [good, 1], [host, 1]] as const) room.message(c, packCheck({ round: 1, tick: 120 * k, hash }), t);
+    }
+    expect([...host.got, ...good.got].filter((m) => /resync|refused/.test(m))).toEqual([]);
+    const crowd = Array.from({ length: 50 }, conn);
+    for (const c of crowd) room.message(c, hello([]), t);
+    expect(crowd.filter((c) => c.open)).toHaveLength(9);
+  });
+});

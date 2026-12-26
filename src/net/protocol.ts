@@ -43,6 +43,9 @@ export interface RoundSeat {
   profile: Json;
 }
 
+/** For each seat, the id it already has, or null for a new one. By position when left out. */
+export type SeatIds = (number | null)[];
+
 export type ToServer =
   | {
       t: 'hello';
@@ -50,6 +53,7 @@ export type ToServer =
       /** Every computer must run the same simulation, so this has to match too. */
       build: string;
       seats: Json[];
+      ids?: SeatIds;
       token?: string;
       /** Take over from the old connection of the same token even if it still looks alive. */
       takeover?: boolean;
@@ -57,7 +61,7 @@ export type ToServer =
       round?: number;
       have?: number;
     }
-  | { t: 'seats'; seats: Json[] }
+  | { t: 'seats'; seats: Json[]; ids?: SeatIds }
   | { t: 'shared'; shared: Json }
   | { t: 'start'; setup: Json; seats?: number[] }
   | { t: 'loaded'; round: number }

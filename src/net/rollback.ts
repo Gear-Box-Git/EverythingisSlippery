@@ -123,7 +123,11 @@ export class Rollback {
       this.mine.delete(t);
       this.rules.step(this.confirmed, this.inputs(this.log, at));
       this.settled++;
-      if (this.settled % CHECK_EVERY === 0) this.onCheck?.(this.settled, hashWorld(this.confirmed));
+      const left = this.logged - this.settled;
+      // What the wrong guess missed. When catching up on a long gap, only the end of it is news.
+      if (left < SAME_EVENT) this.catchNewEvents(this.confirmed.events, this.settled);
+      // Old fingerprints are no use to anyone, and there could be hundreds.
+      if (this.settled % CHECK_EVERY === 0 && left < CHECK_EVERY) this.onCheck?.(this.settled, hashWorld(this.confirmed));
       if (this.settled % 64 === 0 && outOfTime()) break;
     }
     if (wrong || this.settled > this.tick) this.replay();
@@ -189,7 +193,7 @@ export class Rollback {
     while (this.tick < until) {
       this.stepGuess();
       this.replayed++;
-      this.catchNewEvents();
+      this.catchNewEvents(this.guess.events, this.tick);
     }
     this.guess.events = [];
     this.keepInPlace(before);
@@ -197,11 +201,11 @@ export class Rollback {
   }
 
   /** Finds things that the first guess didn't know about, such as a friend's shove. */
-  private catchNewEvents(): void {
-    for (const e of this.guess.events) {
+  private catchNewEvents(events: readonly GameEvent[], tick: number): void {
+    for (const e of events) {
       const key = keyOf(e);
-      if (this.heard.some((h) => h.key === key && Math.abs(h.tick - this.tick) <= SAME_EVENT)) continue;
-      this.heard.push({ key, tick: this.tick });
+      if (this.heard.some((h) => h.key === key && Math.abs(h.tick - tick) <= SAME_EVENT)) continue;
+      this.heard.push({ key, tick });
       this.late.push(e);
     }
   }

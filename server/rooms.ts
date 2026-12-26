@@ -7,7 +7,7 @@ export class Rooms {
   private swept = 0;
 
   constructor(
-    private readonly most = 300,
+    private readonly most = 1000,
     private readonly log: (line: string) => void = () => {},
   ) {}
 
@@ -32,12 +32,21 @@ export class Rooms {
   }
 
   tick(now: number): void {
-    for (const r of this.rooms.values()) r.tick(now);
+    for (const r of this.rooms.values()) {
+      try {
+        r.tick(now);
+      } catch (e) {
+        this.log(`room ${r.code}: ${e}`);
+      }
+    }
     if (now - this.swept < 5000) return;
     this.swept = now;
     for (const [code, r] of this.rooms) if (r.finished(now)) this.rooms.delete(code);
   }
 }
+
+/** A connection that hasn't said hello by now never will. */
+export const HELLO_MS = 10_000;
 
 export function turnAway(conn: Conn, why: RefusalCode): void {
   conn.send(JSON.stringify({ t: 'refused', why }));

@@ -4,7 +4,7 @@
  */
 import { CODE_LENGTH, cleanCode, randomCode } from '../src/net/protocol';
 import { type Conn, Room } from './room';
-import { turnAway } from './rooms';
+import { HELLO_MS, turnAway } from './rooms';
 
 // Only what is used here, because Cloudflare's own types clash with the browser's.
 interface CfSocket extends WebSocket {
@@ -62,6 +62,7 @@ export class RoomObject {
     const { room } = this;
     if (!room) turnAway(conn, 'no-room');
     else {
+      setTimeout(() => room.knows(conn) || conn.close(), HELLO_MS);
       socket.addEventListener('message', (e) => room.message(conn, typeof e.data === 'string' ? e.data : new Uint8Array(e.data as ArrayBuffer), Date.now()));
       socket.addEventListener('close', () => {
         room.disconnect(conn, Date.now());
