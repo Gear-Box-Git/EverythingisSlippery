@@ -4,7 +4,7 @@ import { type IncomingMessage, createServer } from 'node:http';
 import { type AddressInfo, connect } from 'node:net';
 import type { Duplex } from 'node:stream';
 import { attachRooms } from '../server/attach';
-import { serveFiles } from '../server/files';
+import { serveFiles } from '../server/serve';
 import { cleanCode } from '../src/net/protocol';
 import { type Host, answerFor, findRoom } from './network';
 

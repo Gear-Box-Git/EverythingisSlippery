@@ -20,6 +20,8 @@ const JUMP = 12;
 /** Longest time to spend per frame on catching up, in ms. */
 const CATCH_UP_MS = 10;
 const CATCHING_UP_TICKS = 90;
+/** A gap between frames that means the page was asleep. */
+const PAUSE_MS = 400;
 
 export interface RoundLink {
   sendControls(first: number, data: Uint8Array): void;
@@ -44,8 +46,8 @@ export class OnlineRound {
   private last = -1;
   private loaded = false;
   private margins: number[] = [];
-  /** Margins from before a jump of the clock say nothing about it, so they are skipped. */
-  private skipMargins = 0;
+  /** After a jump of the clock, margins mean nothing until the server has controls from this tick on. */
+  private trustFrom = 0;
   private unsent: Uint8Array[] = [];
   private firstUnsent = 0;
   private endsAt = Infinity;
@@ -88,11 +90,9 @@ export class OnlineRound {
     // Someone who only watches has no controls to be late with, and stays just ahead of the news.
     if (!this.here.length) margin = Math.round(this.clock - this.rollback.received + SPARE - 1);
     else if (margin === NO_MARGIN) return;
-    if (this.skipMargins > 0) this.skipMargins--;
-    else {
-      this.margins.push(margin);
-      if (this.margins.length > MARGINS) this.margins.shift();
-    }
+    else if (this.rollback.received - 1 + margin < this.trustFrom) return;
+    this.margins.push(margin);
+    if (this.margins.length > MARGINS) this.margins.shift();
   }
   resync(): void {
     this.mustRebuild = true;
@@ -125,11 +125,13 @@ export class OnlineRound {
     this.progress = done || behind < CATCHING_UP_TICKS ? 1 : r.settled / r.received;
     if (!done || this.ended || r.received === 0) return;
 
-    if (this.clock < 0) this.setClock();
-    else this.clock += passed * TICKS_PER_MS * this.rate();
+    // At the start, and after a pause such as a hidden tab, what was measured before means nothing.
+    if (this.clock < r.settled || passed > PAUSE_MS) this.setClock();
+    else {
+      this.jumpIfLate();
+      this.clock += passed * TICKS_PER_MS * this.rate();
+    }
 
-    // The server went on without us, for example while the tab was hidden.
-    if (this.clock < r.settled) this.setClock();
     const furthest = r.settled + MAX_GUESS;
     this.waiting = this.clock > furthest + 1;
     if (this.waiting) this.clock = furthest + 1;
@@ -137,8 +139,8 @@ export class OnlineRound {
     const due = Math.floor(this.clock) - r.tick;
     for (let i = 0; i < due; i++) {
       this.sample(r.tick + INPUT_DELAY, read);
-      // A long gap would play a burst of old sounds.
-      r.advance(hooks, due > 15);
+      // After a pause this would play a burst of old sounds.
+      r.advance(hooks, passed > PAUSE_MS);
     }
     if (this.unsent.length >= TICKS_PER_MESSAGE) this.flush();
   }
@@ -172,20 +174,25 @@ export class OnlineRound {
 
   private forgetMargins(): void {
     this.margins = [];
-    this.skipMargins = Math.ceil(this.link.ping() * TICKS_PER_MS) + 4;
+    this.trustFrom = Math.floor(this.clock) + INPUT_DELAY - 1;
+  }
+
+  /** How many ticks early controls arrive, beyond what is needed. Below 0 is late. */
+  private early(): number {
+    if (this.margins.length < 10) return 0;
+    // The worst of the last second, leaving out a single freak delay.
+    return [...this.margins].sort((a, b) => a - b)[Math.floor(this.margins.length / 20)] - SPARE;
+  }
+
+  private jumpIfLate(): void {
+    const early = this.early();
+    if (early > -JUMP) return;
+    this.clock -= early;
+    this.forgetMargins();
   }
 
   /** Runs a touch fast or slow, so that controls reach the server just in time. */
   private rate(): number {
-    if (this.margins.length < 10) return 1;
-    // The worst of the last second, leaving out a single freak delay.
-    const worst = [...this.margins].sort((a, b) => a - b)[Math.floor(this.margins.length / 20)];
-    const off = worst - SPARE;
-    if (off < -JUMP) {
-      this.clock -= off;
-      this.forgetMargins();
-      return 1;
-    }
-    return 1 - Math.max(-0.08, Math.min(0.05, off * 0.015));
+    return 1 - Math.max(-0.08, Math.min(0.08, this.early() * 0.015));
   }
 }

@@ -10,6 +10,7 @@ import {
   type RefusalCode,
   type RoomState,
   type RoundSeat,
+  type SeatIds,
   type ToClient,
   type ToServer,
   packFrames,
@@ -37,7 +38,11 @@ const MAX_EARLY = 180;
 /** A long pause of the server itself is skipped rather than raced through. */
 const MAX_TICKS_AT_ONCE = 30;
 const HISTORY_CHUNK = 600;
-const MAX_MESSAGES_PER_SECOND = 150;
+/** A player sends about 31 messages a second, and a stalled connection can deliver many seconds of them at once. */
+const MESSAGES_PER_SECOND = 80;
+const MESSAGE_BURST = 1000;
+/** Players, and a few who only watch. */
+const MAX_MEMBERS = 12;
 const MAX_PROFILE = 2_000;
 const MAX_SHARED = 32_000;
 
@@ -49,9 +54,8 @@ interface Member {
   /** When something last arrived. */
   heard: number;
   quiet: boolean;
-  /** Messages in the current second, to stop floods. */
-  second: number;
-  count: number;
+  /** Messages they may still send, to stop floods. Grows back over time. */
+  allowance: number;
 }
 
 /** One computer's part in a round. */
@@ -122,16 +126,27 @@ export class Room {
 
   // --- Messages ------------------------------------------------------------
 
+  /** True once a connection has said a proper hello. */
+  knows(conn: Conn): boolean {
+    return this.byConn.has(conn);
+  }
+
   message(conn: Conn, data: string | Uint8Array, now: number): void {
+    try {
+      this.read(conn, data, now);
+    } catch (e) {
+      // Whatever someone sends, it must never hurt anyone but them.
+      this.log(`room ${this.code}: bad message, ${e}`);
+      this.refuse(conn, 'bad-message', now);
+    }
+  }
+
+  private read(conn: Conn, data: string | Uint8Array, now: number): void {
     const member = this.byConn.get(conn);
     if (member) {
+      member.allowance = Math.min(MESSAGE_BURST, member.allowance + ((now - member.heard) * MESSAGES_PER_SECOND) / 1000) - 1;
       member.heard = now;
-      const second = Math.floor(now / 1000);
-      if (second !== member.second) {
-        member.second = second;
-        member.count = 0;
-      }
-      if (++member.count > MAX_MESSAGES_PER_SECOND) return this.refuse(conn, 'bad-message', now);
+      if (member.allowance < 0) return this.refuse(conn, 'bad-message', now);
       if (member.quiet) {
         member.quiet = false;
         this.tellState();
@@ -143,13 +158,8 @@ export class Room {
       else if (packet && packet.type === 'check') this.check(member, packet.round, packet.tick, packet.hash, now);
       return;
     }
-    let m: ToServer;
-    try {
-      m = JSON.parse(data) as ToServer;
-      if (!m || typeof m !== 'object') throw new Error();
-    } catch {
-      return this.refuse(conn, 'bad-message', now);
-    }
+    const m = JSON.parse(data) as ToServer;
+    if (!m || typeof m !== 'object') throw new Error('not an object');
     if (!member) {
       if (m.t === 'hello') this.hello(conn, m, now);
       return;
@@ -160,16 +170,16 @@ export class Room {
         this.tell(conn, { t: 'pong', at: Number(m.at) || 0 });
         break;
       case 'seats':
-        if (this.setSeats(member, m.seats)) this.tellState();
+        if (this.setSeats(member, m.seats, m.ids)) this.tellState();
         else this.refuse(conn, 'full', now, false);
         break;
       case 'shared':
-        if (!isHost || JSON.stringify(m.shared ?? null).length > MAX_SHARED) break;
+        if (!isHost || size(m.shared) > MAX_SHARED) break;
         this.shared = m.shared ?? null;
         this.tellState();
         break;
       case 'start':
-        if (isHost && !this.running) this.start(m.setup ?? null, m.seats, now);
+        if (isHost && !this.running && size(m.setup) <= MAX_SHARED) this.start(m.setup ?? null, m.seats, now);
         break;
       case 'loaded': {
         const part = this.round?.id === m.round && this.round.parts.find((p) => p.member === member.id);
@@ -192,6 +202,8 @@ export class Room {
     this.byConn.delete(conn);
     member.conn = null;
     member.heard = now;
+    // There is no seat to keep for someone who was only watching.
+    if (!member.seats.length) return this.remove(member, now);
     if (this.byConn.size === 0) this.emptySince = now;
     this.pickHost();
     this.tellState();
@@ -199,7 +211,8 @@ export class Room {
 
   private hello(conn: Conn, m: Extract<ToServer, { t: 'hello' }>, now: number): void {
     if (m.protocol !== PROTOCOL) return this.refuse(conn, 'version', now);
-    if (this.members.length === 0) this.build = String(m.build);
+    if (typeof m.build !== 'string') throw new Error('no build');
+    if (this.members.length === 0) this.build = m.build;
     else if (this.build !== m.build) return this.refuse(conn, 'version', now);
 
     let member = typeof m.token === 'string' ? this.members.find((o) => o.token === m.token) : undefined;
@@ -213,8 +226,11 @@ export class Room {
         this.tell(old, { t: 'refused', why: 'replaced' });
         old.close();
       }
+      // They may have changed who is playing while they were away. If that no longer fits, the old seats stay.
+      this.setSeats(member, m.seats, m.ids);
     } else {
-      member = { id: this.nextMember++, token: newToken(), conn: null, seats: [], heard: now, quiet: false, second: 0, count: 0 };
+      if (this.members.length >= MAX_MEMBERS) return this.refuse(conn, 'full', now);
+      member = { id: this.nextMember++, token: newToken(), conn: null, seats: [], heard: now, quiet: false, allowance: MESSAGE_BURST };
       if (!this.setSeats(member, m.seats)) return this.refuse(conn, 'full', now);
       this.members.push(member);
     }
@@ -227,7 +243,8 @@ export class Room {
     this.tellState();
 
     const round = this.round;
-    if (!round || round.ended) return;
+    // Someone who was away when the round ended still needs the end of it, or their scores would be wrong.
+    if (!round || (round.ended && !(returning && m.round === round.id))) return;
     this.tell(conn, { t: 'round', round: round.id, setup: round.setup, seats: round.seats });
     // Someone who comes back in the middle gets every tick so far, and plays through them in a moment.
     const have = returning && m.round === round.id ? Math.max(0, Math.min(round.ticks, Math.floor(Number(m.have)) || 0)) : 0;
@@ -236,15 +253,21 @@ export class Room {
       const data = round.log.slice(t * width, Math.min(round.ticks, t + HISTORY_CHUNK) * width);
       conn.send(packFrames({ round: round.id, first: t, margin: NO_MARGIN, data }));
     }
+    if (round.ended) this.tell(conn, { t: 'end', round: round.id, ticks: round.ticks });
   }
 
-  /** Changes who is on one computer. Seats keep their ids by position, and only new ones get a new id. */
-  private setSeats(member: Member, profiles: unknown): boolean {
+  /** Changes who is on one computer. */
+  private setSeats(member: Member, profiles: unknown, ids?: SeatIds): boolean {
     if (!Array.isArray(profiles)) return false;
     const others = this.members.reduce((n, o) => n + (o === member ? 0 : o.seats.length), 0);
     if (others + profiles.length > MAX_SEATS) return false;
-    if (profiles.some((p) => JSON.stringify(p ?? null).length > MAX_PROFILE)) return false;
-    member.seats = profiles.map((profile: Json, i) => ({ id: member.seats[i]?.id ?? this.nextSeat++, profile: profile ?? null }));
+    if (profiles.some((p) => size(p) > MAX_PROFILE)) return false;
+    const free = new Set(member.seats.map((s) => s.id));
+    const kept = profiles.map((_, i) => {
+      const id = Array.isArray(ids) ? ids[i] : member.seats[i]?.id;
+      return typeof id === 'number' && free.delete(id) ? id : -1;
+    });
+    member.seats = profiles.map((profile: Json, i) => ({ id: kept[i] >= 0 ? kept[i] : this.nextSeat++, profile: profile ?? null }));
     return true;
   }
 
@@ -387,6 +410,9 @@ export class Room {
   private check(member: Member, id: number, tick: number, hash: number, now: number): void {
     const round = this.round;
     if (!round || round.id !== id || tick % CHECK_EVERY || tick > round.ticks) return;
+    // Someone who only watches has no say, and doesn't change the round.
+    const voters = round.parts.map((p) => p.member).filter((v) => this.members.some((m) => m.id === v && m.conn));
+    if (!voters.includes(member.id) || tick < round.ticks - CHECK_EVERY * 20) return;
     let hashes = round.checks.get(tick);
     if (!hashes) round.checks.set(tick, (hashes = new Map()));
     hashes.set(member.id, hash);
@@ -395,9 +421,10 @@ export class Room {
     const votes = new Map<number, number>();
     for (const h of hashes.values()) votes.set(h, (votes.get(h) ?? 0) + 1);
     if (votes.size < 2) return;
-    // The most common answer is right, and the host settles a tie.
-    const hosts = hashes.get(this.host);
-    const right = [...votes].sort((a, b) => b[1] - a[1] || +(b[0] === hosts) - +(a[0] === hosts))[0][0];
+    // More than half of the players are right. Failing that, the host is, once everyone has answered.
+    let right = [...votes].find(([, n]) => n * 2 > voters.length)?.[0];
+    if (right === undefined && voters.every((v) => hashes.has(v))) right = hashes.get(this.host) ?? hashes.get(voters[0]);
+    if (right === undefined) return;
     for (const [who, h] of [...hashes]) {
       if (h === right) continue;
       hashes.delete(who);
@@ -463,6 +490,8 @@ export class Room {
     conn.close();
   }
 }
+
+const size = (json: unknown): number => JSON.stringify(json ?? null).length;
 
 function newToken(): string {
   return [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');

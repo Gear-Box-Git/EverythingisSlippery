@@ -80,19 +80,3 @@ function broadcasts(): string[] {
   });
   return [...new Set([...each, '255.255.255.255'])];
 }
-
-/** This computer's address for the others, or null when it is on no network. */
-export function homeAddress(): Promise<string | null> {
-  const known = homeAddresses().map((a) => a.address);
-  return new Promise((done) => {
-    // Connecting a UDP socket sends nothing. It only picks the network card in use, which
-    // skips the ones that virtual machines add. The address is one reserved for examples.
-    const socket = createSocket('udp4');
-    const finish = (address: string | null) => {
-      socket.close();
-      done(address && known.includes(address) ? address : (known.find((a) => a.startsWith('192.168.')) ?? known[0] ?? null));
-    };
-    socket.once('error', () => finish(null));
-    socket.connect(9, '192.0.2.1', () => finish(socket.address().address));
-  });
-}

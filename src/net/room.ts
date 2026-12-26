@@ -4,6 +4,7 @@ import {
   type RefusalCode,
   type RoomState,
   type RoundSeat,
+  type SeatIds,
   type SeatState,
   type ToClient,
   type ToServer,
@@ -95,7 +96,12 @@ export class Room {
   private token: string | undefined;
   private socket: Socket | null = null;
   private pings: number[] = [];
-  private heard = 0;
+  /** When the oldest ping without an answer was sent, or 0. */
+  private asked = 0;
+  /** For each player here, the id of the seat, once it has one. */
+  private ids: SeatIds = [];
+  /** The host's messages while the connection was down. */
+  private queued: ToServer[] = [];
   private lostAt = 0;
   private tries = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -159,25 +165,29 @@ export class Room {
 
   /** One profile for each player on this computer. Works in the lobby and during a round. */
   setSeats(profiles: Json[]): void {
-    this.seats = profiles;
-    this.remember();
-    this.tell({ t: 'seats', seats: profiles });
+    this.changeSeats(profiles, profiles.map((_, i) => this.ids[i] ?? null));
+  }
+  /** Takes one of the players on this computer out. The others keep their ids. */
+  removeSeat(id: number): void {
+    const stay = this.seats.map((_, i) => i).filter((i) => this.ids[i] !== id);
+    this.changeSeats(stay.map((i) => this.seats[i]), stay.map((i) => this.ids[i] ?? null));
   }
   /** Host only. Everyone sees it as `state.shared`. */
   setShared(shared: Json): void {
-    this.tell({ t: 'shared', shared });
+    this.tellWhenOpen({ t: 'shared', shared });
   }
   /** Host only. `seatIds` picks who plays, and in what order. Everyone, when left out. */
   startRound(setup: Json, seatIds?: number[]): void {
-    this.tell({ t: 'start', setup, seats: seatIds });
+    this.tellWhenOpen({ t: 'start', setup, seats: seatIds });
   }
   /** Host only. Call it when the round is over in `play.confirmed` and has been shown for long enough. */
   endRound(): void {
-    if (this.round) this.tell({ t: 'end', round: this.round.id });
+    if (this.round) this.tellWhenOpen({ t: 'end', round: this.round.id });
   }
   leave(): void {
     if (this.connection === 'closed') return;
-    this.tell({ t: 'leave' });
+    if (this.connection === 'open') this.tell({ t: 'leave' });
+    else this.leaveLater();
     this.close('left');
   }
 
@@ -198,36 +208,61 @@ export class Room {
     });
   }
 
+  private newSocket(): Socket {
+    const url = `${this.options.server.replace(/\/$/, '')}/play?code=${this.code}`;
+    return this.options.socket?.(url) ?? (new WebSocket(url) as Socket);
+  }
+
+  private hello(): string {
+    const hello: ToServer = {
+      t: 'hello',
+      protocol: PROTOCOL,
+      build: this.options.build,
+      seats: this.seats,
+      ids: this.ids,
+      token: this.token,
+      takeover: this.takeover,
+      round: this.round?.id,
+      have: this.round?.stats.received,
+    };
+    return JSON.stringify(hello);
+  }
+
+  /** Leaving while cut off: one last call, so the others aren't left waiting for this seat. */
+  private leaveLater(): void {
+    if (!this.token) return;
+    try {
+      const socket = this.newSocket();
+      socket.onopen = () => {
+        socket.send(this.hello());
+        socket.send(JSON.stringify({ t: 'leave' } satisfies ToServer));
+        socket.close();
+      };
+    } catch {
+      // Still offline. The seat goes by itself after two minutes.
+    }
+  }
+
   private connect(): void {
     this.retry = null;
-    const url = `${this.options.server.replace(/\/$/, '')}/play?code=${this.code}`;
     let socket: Socket;
     try {
-      socket = this.options.socket?.(url) ?? (new WebSocket(url) as Socket);
+      socket = this.newSocket();
     } catch {
       this.lost();
       return;
     }
     this.socket = socket;
-    this.heard = Date.now();
+    this.asked = Date.now();
     socket.binaryType = 'arraybuffer';
     socket.onopen = () => {
       if (this.socket !== socket) return;
-      this.tell({
-        t: 'hello',
-        protocol: PROTOCOL,
-        build: this.options.build,
-        seats: this.seats,
-        token: this.token,
-        takeover: this.takeover,
-        round: this.round?.id,
-        have: this.round?.stats.received,
-      });
-      this.tell({ t: 'ping', at: performance.now() });
+      this.send(this.hello());
+      this.ask();
     };
     socket.onmessage = (e) => {
       if (this.socket !== socket) return;
-      this.heard = Date.now();
+      this.asked = 0;
       if (typeof e.data === 'string') this.hear(JSON.parse(e.data) as ToClient);
       else this.hearBytes(new Uint8Array(e.data as ArrayBuffer));
     };
@@ -251,11 +286,17 @@ export class Room {
 
   private beat(): void {
     if (!this.socket) return;
-    if (Date.now() - this.heard > DEAD_AFTER_MS) {
+    // A hidden tab may only get here once a minute, so count from the question and not from the last answer.
+    if (this.asked && Date.now() - this.asked > DEAD_AFTER_MS) {
       const dead = this.socket;
       this.lost();
       dead.close();
-    } else if (this.connection === 'open') this.tell({ t: 'ping', at: performance.now() });
+    } else if (this.connection === 'open') this.ask();
+  }
+
+  private ask(): void {
+    this.asked ||= Date.now();
+    this.tell({ t: 'ping', at: performance.now() });
   }
 
   private close(why: ClosedReason): void {
@@ -275,6 +316,19 @@ export class Room {
   private sayClosed(why: ClosedReason): void {
     if (this.settleFirst) this.settleFirst(why);
     else for (const fn of [...this.listeners.closed]) fn(REASONS[why], why);
+  }
+
+  private changeSeats(profiles: Json[], ids: SeatIds): void {
+    this.seats = profiles;
+    this.ids = ids;
+    this.remember();
+    // While the connection is down there is no need: coming back says hello with the seats.
+    if (this.connection === 'open') this.tell({ t: 'seats', seats: profiles, ids });
+  }
+
+  private tellWhenOpen(m: ToServer): void {
+    if (this.connection === 'open') this.tell(m);
+    else this.queued.push(m);
   }
 
   private tell(m: ToServer): void {
@@ -300,9 +354,11 @@ export class Room {
         this.connection = 'open';
         this.tries = 0;
         this.remember();
+        for (const late of this.queued.splice(0)) this.tell(late);
         break;
       case 'state':
         this.state = m.state;
+        if (this.mySeats.length === this.seats.length) this.ids = this.mySeats.map((s) => s.id);
         if (this.settleFirst) this.settleFirst(null);
         this.emit('change');
         break;
@@ -325,7 +381,10 @@ export class Room {
         // Turning down a change of seats doesn't end anything.
         if (m.why === 'full' && this.connection === 'open') {
           this.seats = this.mySeats.map((s) => s.profile);
+          this.ids = this.mySeats.map((s) => s.id);
           this.emit('change');
+        } else if (m.why === 'bad-message' && this.connection === 'open') {
+          // Most likely a burst after a stall. The server hangs up, and coming back starts afresh.
         } else this.close(m.why);
         break;
     }
@@ -338,7 +397,7 @@ export class Room {
 
   private startOf(id: number, setup: Json, seats: RoundSeat[]): void {
     // After a reconnect the server names the round again, and only fills in what was missed.
-    if (this.round?.id === id && !this.round.ended) return;
+    if (this.round?.id === id) return;
     const here = seats.flatMap((s, i) => (s.member === this.member ? [i] : []));
     const play = new OnlineRound(id, setup, seats, here, this.options.rules(setup, seats.length), {
       sendControls: (first, data) => this.send(packControls({ round: id, first, data })),

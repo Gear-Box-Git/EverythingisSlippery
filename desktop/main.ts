@@ -1,7 +1,7 @@
 /** The game as a Windows app: its own server, and a window that shows it. */
 import { join } from 'node:path';
 import { BrowserWindow, Menu, app, dialog, ipcMain, powerSaveBlocker } from 'electron';
-import { homeAddress } from './network';
+import { homeAddresses } from '../server/serve';
 import { startServer } from './server';
 
 let win: BrowserWindow | null = null;
@@ -9,8 +9,7 @@ let win: BrowserWindow | null = null;
 async function open(): Promise<void> {
   const server = await startServer(join(import.meta.dirname, 'game'));
   app.on('will-quit', () => server.stop());
-  const home = await homeAddress();
-  ipcMain.on('address', (e) => (e.returnValue = home && `http://${home}:${server.port}`));
+  ipcMain.on('address', (e) => (e.returnValue = homeAddresses(server.port)[0] ?? null));
   ipcMain.on('quit', () => app.quit());
 
   // Windows doesn't count a gamepad as someone being there, and would turn the screen off.

@@ -1,7 +1,7 @@
 import type { Device } from '../input/devices';
 import { type GameMode, type RoundSetup } from '../modes/mode';
 import { startMode } from '../modes/run';
-import type { Json, OnlineRound, OnlineSetup, Room, RoundStart } from '../net';
+import { type Json, type OnlineRound, type OnlineSetup, type Room, type RoundStart, homeAddress } from '../net';
 import { LOOKS } from '../render/looks';
 import { type Input, NO_INPUT, type World } from '../sim/world';
 import { desktop } from './desktop';
@@ -59,7 +59,7 @@ export class OnlineParty implements Party {
   onChange: Party['onChange'] = null;
   onStart: Party['onStart'] = null;
   onEnd: Party['onEnd'] = null;
-  readonly address: string | null;
+  address: string | null;
   private session: OnlineSession | null = null;
   /** The match this computer is in, or was in last. */
   private matchId = -1;
@@ -73,6 +73,12 @@ export class OnlineParty implements Party {
     started = false,
   ) {
     this.address = started ? (desktop?.address ?? null) : null;
+    // `npm start` in a browser: the program that handed out this page knows where others can find it.
+    if (started && !desktop)
+      void homeAddress().then((address) => {
+        this.address = address;
+        this.onChange?.();
+      });
     // After a refresh, all we know is how many sat here.
     this.mine = room.mySeats.map((s, i) => ({ device: i ? (spare[i - 1] ?? device) : device, profile: seen(s.profile) }));
     room.on('change', () => this.changed());

@@ -1,9 +1,0 @@
-// Puts the whole online game on Cloudflare: npm run build && npx wrangler deploy
-{
-  "name": "everything-is-slippery",
-  "main": "server/cloudflare.ts",
-  "compatibility_date": "2026-12-01",
-  "assets": { "directory": "dist" },
-  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "RoomObject" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomObject"] }]
-}
