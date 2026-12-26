@@ -13,15 +13,19 @@ import { SpillView } from '../render/spills';
 import { Stage } from '../render/stage';
 import { KINDS, type Kind } from '../sim/kinds';
 import { Surface } from '../sim/tuning';
-import { type World, addBody, addPlayer, createWorld } from '../sim/world';
+import { type Body, type World, addBody, addPlayer, createWorld } from '../sim/world';
+import { followHands } from '../sim/moves';
+import { SETUPS, SHOWS } from './poses';
 
 /**
  * Every model, character and room by itself. Development only.
  *
  *   ?props=trolley,can        a row of props (`&box=1` draws the collision shapes)
- *   ?room=museum              a room, `&size=14x10`, `&put=plinth@3,4,0.5;vase@5,5`, `&cast=1` adds players,
+ *   ?room=museum              a room, `&size=14x10`, `&put=plinth@3,4,0.5;vase@5,5`, `&cast=1` adds players (`&poses=skid,flop`),
  *                             `&spills=1` adds butter, suds and honey
- *   ?cast=waiter              the characters in an outfit
+ *   ?cast=waiter              the characters in an outfit, `&pose=skid` in a pose (see poses.ts), `&pose=chain` hand in hand,
+ *                             `&turn=40` turns them
+ *   ?cast=waiter&sheet=Pink   one character in every pose, or in `&poses=skid,flop`
  *   &cam=yaw,pitch,distance   degrees and metres, `&at=x,y,z` what to look at
  */
 const q = new URLSearchParams(location.search);
@@ -30,7 +34,7 @@ const THEMES: Theme[] = ['restaurant', 'supermarket', 'museum', 'lobby', 'office
 const OUTFITS: Outfit[] = ['waiter', 'chef', 'office', 'grocer', 'thief', 'guard', 'bellhop'];
 
 const theme = q.get('room') as Theme | null;
-const [width, depth] = (q.get('size') ?? (theme ? '14x10' : '12x8')).split('x').map(Number);
+const [width, depth] = (q.get('size') ?? (theme ? '14x10' : q.has('sheet') ? '13x11' : '12x8')).split('x').map(Number);
 const world: World = createWorld(width, depth);
 const room = theme ? buildRoom(theme, width, depth) : null;
 const stage = new Stage(canvas, width, depth, room?.light ?? DAYLIGHT);
@@ -41,10 +45,10 @@ scene.add(room?.object ?? waxFloor(width, depth, { a: '#fff6e6', b: '#ffe3bf', g
 const animated: Animate[] = [];
 const tags: { at: THREE.Vector3; el: HTMLElement }[] = [];
 
-function put(kind: Kind, x: number, y: number, angle = 0, z = 0): void {
+function put(kind: Kind, x: number, y: number, angle = 0, z = 0): { b: Body; model: THREE.Object3D } | null {
   const b = addBody(world, kind, x, y, { angle, z });
   const model = modelFor(b);
-  if (!model) return;
+  if (!model) return null;
   model.position.set(x, z, y);
   model.rotation.y = -angle;
   scene.add(model);
@@ -57,6 +61,7 @@ function put(kind: Kind, x: number, y: number, angle = 0, z = 0): void {
     wire.rotation.y = -angle;
     scene.add(wire);
   }
+  return { b, model };
 }
 function tag(text: string, x: number, y: number, z: number): void {
   const el = document.createElement('div');
@@ -70,6 +75,26 @@ const look = new THREE.Vector3(width / 2, 0.5, depth / 2);
 let distance = 0;
 const people: Character[] = [];
 let outfit: Outfit = theme ? OUTFIT_FOR[theme] : 'waiter';
+/** Which pose each player holds, and who they are, when it isn't simply the next in the list. */
+const poses: string[] = [];
+const carried: { player: number; b: Body; model: THREE.Object3D }[] = [];
+let only = -1;
+
+/** Puts player `i` in a pose, with whatever it takes. */
+function stagePose(i: number, name: string): void {
+  poses[i] = name;
+  const p = world.players[i];
+  const prop = SETUPS[name]?.prop;
+  if (!prop) return;
+  const b = world.bodies[p.body];
+  const made = put(prop.kind, b.x + Math.cos(p.facing) * prop.ahead, b.y + Math.sin(p.facing) * prop.ahead);
+  if (!made) return;
+  if (prop.how === 'carry') {
+    p.carrying = made.b.id;
+    made.b.heldBy = i;
+    carried.push({ player: i, ...made });
+  } else p.gripping = made.b.id;
+}
 
 if (theme) {
   for (const item of (q.get('put') ?? '').split(';').filter(Boolean)) {
@@ -78,6 +103,7 @@ if (theme) {
     put(kind as Kind, x, y, angle, z);
   }
   if (q.has('cast')) for (let i = 0; i < 5; i++) addPlayer(world, width * (0.2 + i * 0.15), depth * (0.55 + (i % 2) * 0.15), Math.PI / 2 - 0.4 + i * 0.2);
+  if (q.has('poses')) q.get('poses')!.split(',').forEach((name, i) => world.players[i] && stagePose(i, name));
   if (q.has('spills')) {
     world.floor.splat(width * 0.3, depth * 0.45, 1.2, Surface.Suds, 1);
     world.floor.splat(width * 0.45, depth * 0.72, 1.2, Surface.Butter, 4);
@@ -85,11 +111,28 @@ if (theme) {
   }
 } else if (q.has('cast')) {
   outfit = (q.get('cast') || 'waiter') as Outfit;
-  LOOKS.forEach((l, i) => {
-    const x = width / 2 + (i - (LOOKS.length - 1) / 2) * 1.35;
-    addPlayer(world, x, depth / 2, Math.PI / 2);
-    tag(l.name, x, 0, depth / 2 + 0.55);
-  });
+  const turned = Math.PI / 2 - THREE.MathUtils.degToRad(Number(q.get('turn') ?? 0));
+  if (q.has('sheet')) {
+    only = Math.max(0, LOOKS.findIndex((l) => l.name.toLowerCase() === q.get('sheet')!.toLowerCase()));
+    const all = q.get('poses')?.split(',') ?? [...Object.keys(SETUPS), ...SHOWS];
+    const perRow = Math.min(7, all.length);
+    all.forEach((name, i) => {
+      const x = width / 2 + ((i % perRow) - (perRow - 1) / 2) * 1.6;
+      const y = 1.2 + Math.floor(i / perRow) * 2.7;
+      addPlayer(world, x, y, turned);
+      stagePose(i, name);
+      tag(name, x, 0, y + 0.75);
+    });
+  } else
+    LOOKS.forEach((l, i) => {
+      const x = width / 2 + (i - (LOOKS.length - 1) / 2) * 1.35;
+      addPlayer(world, x, depth / 2, turned);
+      if (q.get('pose') === 'chain') {
+        // Each one hangs on to the next.
+        if (i) world.players[i - 1].gripping = world.players[i].body;
+      } else if (q.has('pose')) stagePose(i, q.get('pose')!);
+      tag(l.name, x, 0, depth / 2 + 0.55);
+    });
   look.y = 0.6;
   distance = 13;
 } else {
@@ -116,7 +159,7 @@ if (theme) {
 }
 
 for (let i = 0; i < world.players.length; i++) {
-  const c = new Character(LOOKS[i % LOOKS.length], outfit);
+  const c = new Character(LOOKS[only < 0 ? i % LOOKS.length : only], outfit);
   people.push(c);
   scene.add(c.object);
 }
@@ -158,8 +201,21 @@ function draw(dt: number, skip = false): void {
   people.forEach((c, i) => {
     const p = world.players[i];
     const b = world.bodies[p.body];
+    const show = SHOWS.find((s) => s === poses[i]);
+    if (show) {
+      c.object.position.set(b.x, b.z, b.y);
+      c.object.rotation.y = Math.PI / 2 - p.facing;
+      c.show(show, dt, time);
+      return;
+    }
+    SETUPS[poses[i]]?.each({ w: world, p, b, c, t: time });
     c.update(world, p, b, b.x, b.y, b.z, p.facing, dt, time);
   });
+  for (const o of carried) {
+    followHands(world, world.players[o.player]);
+    o.model.position.set(o.b.x, o.b.z, o.b.y);
+    o.model.rotation.y = -o.b.angle;
+  }
   if (skip) return;
   spills.update(world.floor);
   stage.render();
