@@ -53,6 +53,7 @@ export class Waiter {
   plan: { aim: number; notch: number } | null = null;
   want = 0;
   loadingFor = 0;
+  stuck = 0;
   constructor(readonly greed: number) {}
 
   /** Where to go, and whether to hang on there. */
@@ -71,11 +72,13 @@ export class Waiter {
       return { x: t.b.x, y: t.b.y, hatch: false };
     }
     if (!wanted.length) return { x: HATCH.x, y: 0.4, hatch: true };
-    const order = wanted[(i + m.servedTotal) % wanted.length];
-    const slots = HATCH_DISHES.map((d, s) => ({ d, x: HATCH.x + (s - 1.5) * HATCH.slot })).filter((s) => s.d === order.dish);
-    const slot = slots.sort((p, q) => Math.abs(p.x - b.x) - Math.abs(q.x - b.x))[0];
-    this.want = Math.max(this.greed, order.still);
-    return { x: slot.x, y: 0.4, hatch: true };
+    // A free place at the hatch for something that is wanted, nearest first.
+    const taken = (x: number) => w.players.some((o, k) => k !== i && w.bodies[o.body].y < 1.4 && Math.abs(w.bodies[o.body].x - x) < 0.5);
+    const slots = HATCH_DISHES.map((d, s) => ({ x: HATCH.x + (s - 1.5) * HATCH.slot, order: wanted.find((o) => o.dish === d) }))
+      .filter((s) => s.order)
+      .sort((p, q) => Math.abs(p.x - b.x) + (taken(p.x) ? 3 : 0) - Math.abs(q.x - b.x) - (taken(q.x) ? 3 : 0));
+    this.want = Math.min(9, pile.length + Math.max(this.greed, 1));
+    return { x: slots[0].x, y: 0.4, hatch: true };
   }
 
   act(w: World, i: number): Input {
@@ -87,10 +90,7 @@ export class Waiter {
       return NO_INPUT;
     }
     const pile = pileOf(w, i).length;
-    if (p.gripping === 0 && Math.abs(b.x - HATCH.x) < 1.6) {
-      this.loadingFor++;
-      if (pile < this.want && this.loadingFor < 400) return stick(-Math.PI / 2, Button.Grab);
-    }
+    if (this.loadingFor > 0 && b.y < 1.05 && pile < this.want && this.loadingFor++ < 300) return stick(-Math.PI / 2, Button.Grab);
     this.loadingFor = 0;
     const to = this.goal(w, i);
     const d = Math.hypot(to.x - b.x, to.y - b.y);
@@ -101,10 +101,20 @@ export class Waiter {
       this.wait = REACTION * 2;
       return NO_INPUT;
     }
-    if (to.hatch && Math.abs(to.x - b.x) < 0.4 && b.y < 1.1) return stick(-Math.PI / 2, Button.Grab);
+    if (to.hatch && Math.abs(to.x - b.x) < 0.4 && b.y < 1.05 && pile < 9) {
+      this.loadingFor = 1;
+      return stick(-Math.PI / 2, Button.Grab);
+    }
     if (this.wait-- > 0) return stick(toward);
     this.wait = REACTION;
     const speed = Math.hypot(b.vx, b.vy);
+    // Nobody waits politely for long.
+    this.stuck = speed < 0.4 ? this.stuck + 1 : 0;
+    if (this.stuck > 6) {
+      this.stuck = 0;
+      this.plan = { aim: toward + Math.PI + bell(), notch: 3 };
+      return stick(this.plan.aim, Button.Shove);
+    }
     const right = d < 1.2 || (speed > 1.2 && (b.vx * Math.cos(toward) + b.vy * Math.sin(toward)) / speed > 0.85);
     const best = right ? null : choosePush(w, i, to, pile > 4 ? [1, 2] : [1, 2, 3]);
     if (best && best.miss < d * 0.6) {
