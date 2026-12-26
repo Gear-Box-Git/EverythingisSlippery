@@ -1,0 +1,70 @@
+{
+  "menu": {
+    "title": "Socks On",
+    "bpm": 126,
+    "main": "menu.mp3",
+    "loop": {
+      "start": 0.15,
+      "end": 91.578571
+    }
+  },
+  "office": {
+    "title": "Casual Friday",
+    "bpm": 112,
+    "main": "office.mp3",
+    "loop": {
+      "start": 0.15,
+      "end": 68.721429
+    }
+  },
+  "dinner": {
+    "title": "Nine Plates",
+    "bpm": 162,
+    "main": "dinner.mp3",
+    "loop": {
+      "start": 0.15,
+      "end": 71.261111
+    },
+    "rush": "dinner-rush.mp3"
+  },
+  "trolley": {
+    "title": "Clean-up on Aisle Five",
+    "bpm": 170,
+    "main": "trolley.mp3",
+    "loop": {
+      "start": 0.15,
+      "end": 67.914717
+    },
+    "rush": "trolley-rush.mp3"
+  },
+  "night": {
+    "title": "Duck, Duck, Loot",
+    "bpm": 106,
+    "main": "night.mp3",
+    "loop": {
+      "start": 0.15,
+      "end": 72.602834
+    },
+    "rush": "night-rush.mp3"
+  },
+  "rug": {
+    "title": "The Rug Has Left the Lobby",
+    "bpm": 128,
+    "main": "rug.mp3",
+    "loop": {
+      "start": 0.15,
+      "end": 75.15
+    },
+    "rush": "rug-rush.mp3"
+  },
+  "results": {
+    "title": "Mop-up",
+    "bpm": 104,
+    "main": "results.mp3",
+    "loop": {
+      "start": 0.15,
+      "end": 37.073084
+    },
+    "rush": "results-rush.mp3"
+  }
+}
