@@ -9,8 +9,10 @@ export interface RoundSetup {
   seed: number;
   /** The player in last place, who starts with the grippy sock, or -1 for nobody. */
   grippy: number;
+  /** Ticks of "3, 2, 1" at the start, while everything holds still and the mode's clock waits. */
+  countIn: number;
 }
-export const FIRST_ROUND: RoundSetup = { round: 0, seed: 1, grippy: -1 };
+export const FIRST_ROUND: RoundSetup = { round: 0, seed: 1, grippy: -1, countIn: 0 };
 
 /** How a finished round went. */
 export interface RoundResult {
@@ -44,7 +46,10 @@ export interface GameMode {
   setup(w: World, round: RoundSetup): void;
   /** Called once per tick, straight after the slide simulation. */
   step(w: World, inputs: readonly Input[]): void;
-  /** Null while the round is going on. After that the world still runs for a few seconds under "Time!". */
+  /**
+   * Null while the round is going on. Once it isn't, `step` is not called again and nobody can
+   * steer, but the slides carry on for a few seconds under "Time!".
+   */
   result(w: World): RoundResult | null;
   /** Seconds left for the clock at the top, or null for no clock. */
   timeLeft(w: World): number | null;
