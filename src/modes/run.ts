@@ -1,12 +1,12 @@
 import { buildMap } from '../maps/map';
 import { stepWorld } from '../sim/step';
 import { type Input, type World, addPlayer } from '../sim/world';
-import type { GameMode } from './mode';
+import { FIRST_ROUND, type GameMode, type RoundSetup } from './mode';
 
-export function startMode(mode: GameMode, players: number): World {
+export function startMode(mode: GameMode, players: number, round: RoundSetup = FIRST_ROUND): World {
   const w = buildMap(mode.map);
   for (const s of mode.map.spawns.slice(0, players)) addPlayer(w, s.x, s.y, s.facing);
-  mode.setup(w);
+  mode.setup(w, round);
   return w;
 }
 

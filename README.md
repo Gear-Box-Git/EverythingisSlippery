@@ -37,8 +37,11 @@ Sim `x` runs left to right, `y` runs towards the camera, `z` is height.
 
 **A mode:** make a `GameMode` in `src/modes/<name>/`. `setup` runs once and `step`
 runs after every tick. Keep all its numbers in `world.mode`, use `src/sim/math.ts`
-for sin, cos and atan2, and don't import another mode. Its cards on screen go in
-`src/ui`. `src/modes/practice.ts` is the smallest example.
+for sin, cos and atan2, and don't import another mode. `result` returns null until
+the round is over, then everyone's score; places, match points and the screens round
+it are done for you. Then add `src/ui/modes/<name>.ts` with a default export of
+`{ mode, show }` (see `src/game/registry.ts`). That puts it in the menu, and `show`
+adds its own cards and scenery. `practice` is the smallest example of both.
 
 **A sound or an effect:** `world.events` lists what happened in each tick (bumps with
 their speed, shoves, throws, spills, landings, knock-downs). Read it after each tick,
