@@ -43,13 +43,16 @@ export function buildMuseum(width: number, depth: number): Room {
   });
   backWall.position.set(width / 2, 0, -0.04);
   object.add(backWall);
-  const side = Math.max(2, Math.round(depth / 3.2));
-  for (const right of [0, 1]) {
-    const w = wall(depth, side, (i, bay) => (i % 2 !== right ? paintings(bay, [WIDE[wide++ % WIDE.length]]) : pair(bay)));
-    w.position.set(right ? width + 0.04 : -0.04, 0, depth / 2);
-    w.rotation.y = right ? -Math.PI / 2 : Math.PI / 2;
-    object.add(w);
-  }
+  const sideWall = (bays: number, run?: Run) => wall(depth, bays, (i, bay) => (i % 2 ? pair(bay) : paintings(bay, [WIDE[wide++ % WIDE.length]])), run);
+  // The left wall runs from the front (-x) to the back (+x), and is bare where the thieves' window goes.
+  const from = (0.5 - GETAWAY) * depth;
+  const left = sideWall(Math.max(1, Math.round((depth / 2 - from) / 3.4)), { from, to: depth / 2 });
+  left.position.set(-0.04, 0, depth / 2);
+  left.rotation.y = Math.PI / 2;
+  const right = sideWall(Math.max(2, Math.round(depth / 3.2)));
+  right.position.set(width + 0.04, 0, depth / 2);
+  right.rotation.y = -Math.PI / 2;
+  object.add(left, right);
   object.add(
     waxFloor(width, depth, { a: '#c6b8ee', b: '#2d1d86', grout: 'rgba(40,20,90,.18)', cover: 0.7 }),
     kerb(width, depth, 0x231458),
@@ -70,6 +73,18 @@ export function buildMuseum(width: number, depth: number): Room {
       for (const c of cameras) c.update(time);
     },
   };
+}
+
+/**
+ * From this share of the depth to the front, the left wall stays bare for the
+ * open window of the night shift. It has room for the curtains too.
+ */
+const GETAWAY = 0.685;
+
+/** The part of a wall that has bays and trim. The rest is bare. */
+interface Run {
+  from: number;
+  to: number;
 }
 
 /** What hangs together in one bay. */
@@ -116,27 +131,31 @@ function cutOut(piece: Piece, w: number, h: number, bright = false): THREE.Mesh 
 }
 
 /** A wall that looks towards +z, cut into bays by pilasters. `fill` gives what hangs in each bay. */
-function wall(length: number, bays: number, fill: (index: number, width: number) => THREE.Object3D): THREE.Group {
+function wall(length: number, bays: number, fill: (index: number, width: number) => THREE.Object3D, run?: Run): THREE.Group {
   const gold = metal(0xf2b33a, 0.25);
   const g = group(
     mesh(new THREE.BoxGeometry(length, WALL_H, 0.2), gloss(INDIGO, 0.6, 0.15), 0, WALL_H / 2, -0.12),
-    mesh(new THREE.BoxGeometry(length, RAIL, 0.03), gloss(DEEP, 0.5, 0.3), 0, RAIL / 2, 0),
-    mesh(box(length, 0.075, 0.09, 0.03), gold, 0, RAIL, 0.02),
-    mesh(new THREE.BoxGeometry(length, 0.16, 0.07), gloss(0x120b52, 0.4, 0.5), 0, 0.08, 0.01),
-    mesh(new THREE.BoxGeometry(length, 0.025, 0.085), gold, 0, 0.172, 0.01),
     // The cornice.
     mesh(new THREE.BoxGeometry(length, 0.13, 0.2), gloss(MARBLE, 0.4), 0, WALL_H - 0.06, 0.02),
     mesh(new THREE.BoxGeometry(length, 0.05, 0.14), gold, 0, WALL_H - 0.15, 0.01),
   );
-  const bay = length / bays;
+  const { from, to } = run ?? { from: -length / 2, to: length / 2 };
+  const [w, x] = [to - from, (from + to) / 2];
+  g.add(
+    mesh(new THREE.BoxGeometry(w, RAIL, 0.03), gloss(DEEP, 0.5, 0.3), x, RAIL / 2, 0),
+    mesh(box(w, 0.075, 0.09, 0.03), gold, x, RAIL, 0.02),
+    mesh(new THREE.BoxGeometry(w, 0.16, 0.07), gloss(0x120b52, 0.4, 0.5), x, 0.08, 0.01),
+    mesh(new THREE.BoxGeometry(w, 0.025, 0.085), gold, x, 0.172, 0.01),
+  );
+  const bay = (to - from) / bays;
   for (let i = 0; i <= bays; i++) {
     const p = pilaster();
     // The outer ones stand half in the corner.
-    p.position.set(-length / 2 + i * bay + (i === 0 ? 0.24 : i === bays ? -0.24 : 0), 0, 0);
+    p.position.set(from + i * bay + (i === 0 ? 0.24 : i === bays ? -0.24 : 0), 0, 0);
     g.add(p);
   }
   for (let i = 0; i < bays; i++) {
-    const x = -length / 2 + (i + 0.5) * bay;
+    const x = from + (i + 0.5) * bay;
     const inner = bay - 0.46;
     // A raised panel under the rail.
     const panel = group(mesh(box(inner - 0.2, 0.6, 0.03, 0.012), gloss(0x321c96, 0.5, 0.3), 0, 0.6, 0.015));

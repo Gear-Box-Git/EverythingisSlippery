@@ -524,11 +524,15 @@ function updatePose(w: World, index: number, held: number, pressed: number, wish
     case Pose.Up:
       if (pressed & Button.Flop && p.riding >= 0) {
         dismount(w, index, wish);
-      } else if (pressed & Button.Flop && seatInReach(w, p)) {
-        letGo(p);
-        p.charge = -1;
-        mount(w, index, seatInReach(w, p)!);
       } else if (pressed & Button.Flop) {
+        // Look before letting go: a trolley held by its handle can be further than a hop.
+        const seat = seatInReach(w, p);
+        if (seat) {
+          letGo(p);
+          p.charge = -1;
+          mount(w, index, seat);
+          break;
+        }
         fallOver(w, index, Pose.Flop);
         const speed = len(b.vx, b.vy);
         const moving = speed > 0.5;

@@ -304,7 +304,7 @@ function officeChairModel(b: Body): THREE.Group {
   const g = group(
     mesh(new Cylinder(0.05, 0.062, 0.07, 14), black, 0, 0.115, 0),
     mesh(new Cylinder(0.036, 0.036, 0.16, 12), black, 0, 0.2, 0),
-    mesh(new Cylinder(0.022, 0.022, 0.2, 12), chrome, 0, 0.34, 0),
+    mesh(new Cylinder(0.022, 0.022, 0.12, 12), chrome, 0, 0.3, 0),
   );
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2 + 0.3;
@@ -319,7 +319,7 @@ function officeChairModel(b: Body): THREE.Group {
 
   // The seat turns on the post. Its back is on the model's -x side.
   const cushion = mesh(box(0.47, 0.09, 0.47, 0.045), cloth, 0.025, 0.5, 0);
-  const back = mesh(box(0.075, 0.43, 0.42, 0.037), cloth, -0.245, 0.785, 0);
+  const back = mesh(box(0.075, 0.5, 0.42, 0.037), cloth, -0.245, 0.825, 0);
   back.rotation.z = 0.12;
   const seat = group(
     cushion,
@@ -334,6 +334,8 @@ function officeChairModel(b: Body): THREE.Group {
       mesh(tube([[0.02, 0.45, side * 0.18], [0.0, 0.47, side * 0.262], [-0.02, 0.6, side * 0.27], [-0.02, 0.685, side * 0.265]], 0.015, 12, 6), black),
       mesh(brick(0.25, 0.034, 0.055, 0.016), black, 0, 0.695, side * 0.262),
     );
+  // The top of the cushion is 0.45 m up, which is where players sit.
+  for (const part of seat.children) part.position.y -= 0.095;
   compact(seat);
   g.add(moving(seat, 'seat'));
 
@@ -734,6 +736,37 @@ function cardboardBoxModel(b: Body): THREE.Group {
   arrow.position.set(0.17, h * 0.5, d / 2 + 0.002);
   g.add(arrow);
   return g;
+}
+
+let postPaint: THREE.Material | undefined;
+
+/** The post that people swing round, in office colours. The same shape as the restaurant's column. */
+export function officeColumn(b: Body): THREE.Group {
+  if (!postPaint) {
+    const map = canvasTexture(128, 256, (c) => {
+      c.fillStyle = '#ffffff';
+      c.fillRect(0, 0, 128, 256);
+      c.fillStyle = '#ffc400';
+      for (const y of [-128, 0, 128, 256]) {
+        c.beginPath();
+        for (const [px, py] of [[0, y + 128], [128, y], [128, y + 64], [0, y + 192]]) c.lineTo(px, py);
+        c.fill();
+      }
+    });
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.repeat.set(1, 1.2);
+    postPaint = new THREE.MeshPhysicalMaterial({ map, roughness: 0.3, clearcoat: 0.7 });
+  }
+  const trim = gloss(BLUE, 0.25, 0.8);
+  const r = b.r;
+  // Cut short, so that it never hides anyone behind it.
+  const h = 1.5;
+  return group(
+    mesh(new Cylinder(r * 0.8, r * 0.8, h, 28), postPaint, 0, h / 2, 0),
+    mesh(lathe([[r * 1.12, 0], [r * 1.14, 0.03], [r * 1.05, 0.06], [r * 0.95, 0.075], [r * 0.93, 0.13], [r * 0.82, 0.15]]), trim),
+    mesh(lathe([[r * 0.82, h - 0.07], [r * 0.95, h - 0.05], [r, h], [r * 0.95, h + 0.04], [r * 0.6, h + 0.06], [r * 0.45, h + 0.08]]), trim),
+    mesh(new Ball(r * 0.76, 24, 16), trim, 0, h + 0.19, 0),
+  );
 }
 
 export const officeProps = {

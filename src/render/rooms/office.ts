@@ -28,19 +28,30 @@ const MORNING: RoomLight = {
 
 type Update = (time: number, dt: number) => void;
 
+/** The lift doors, from 0 (shut) to 1 (wide open). They glide there. With null they open a crack now and then. */
+export interface Lift {
+  open: number | null | undefined;
+}
+
+export interface OfficeRoom extends Room {
+  lift: Lift;
+}
+
 /** Walls, floor and fittings of the office. Nothing here can be bumped into. */
-export function buildOffice(width: number, depth: number): Room {
+export function buildOffice(width: number, depth: number): OfficeRoom {
+  const lift: Lift = { open: null };
   const object = new THREE.Group();
   const updates: Update[] = [];
   object.add(
     waxFloor(width, depth, { a: '#b4deff', b: '#83c1fa', grout: 'rgba(40,90,170,.16)' }),
     kerb(width, depth, 0x23306b),
-    ...backWall(width, updates),
+    ...backWall(width, lift, updates),
     leftWall(depth),
     rightWall(width, depth, updates),
   );
   return {
     object,
+    lift,
     background: 0x1d2a63,
     light: MORNING,
     update: (time, dt) => updates.forEach((u) => u(time, dt)),
@@ -92,29 +103,29 @@ function wall(length: number, holes: Hole[] = [], paint: THREE.Material = gloss(
 /** The thick white top edge of a wall. */
 const cap = (length: number, thick: number) => mesh(new THREE.BoxGeometry(length, 0.09, thick), gloss(WHITE, 0.4), 0, WALL_H + 0.045, 0);
 
-function backWall(width: number, updates: Update[]): THREE.Object3D[] {
-  // Fittings with a fixed size come first, and the windows share what is left.
-  const gap = 0.36;
-  const lift = 1.5;
-  const extras = width > 13.5 ? [1.9, 1.3] : [1.9];
-  const windows = width > 12.5 ? 3 : 2;
-  const free = width - lift - extras.reduce((a, v) => a + v, 0) - gap * (2 + windows + extras.length) - 0.15;
-  const pane = Math.min(3.1, free / windows);
+/** Middles of the windows and of the lift, as parts of the width. The office map puts its desks below the windows. */
+const WINDOWS_AT = [2.2 / 14, 5.4 / 14, 12.2 / 14];
+const LIFT_AT = 0.66;
+const LIFT_W = 1.8;
 
-  const order: ('window' | 'board' | 'notes')[] = extras.length > 1 ? ['window', 'board', 'window', 'notes', 'window'] : windows > 2 ? ['window', 'board', 'window', 'window'] : ['window', 'board', 'window'];
-  const holes: Hole[] = [{ from: gap + 0.15, to: gap + 0.15 + lift, low: 0, high: 2.15 }];
+function backWall(width: number, lift: Lift, updates: Update[]): THREE.Object3D[] {
   const parts: THREE.Object3D[] = [];
-  const used = lift + 0.15 + extras.reduce((a, v) => a + v, 0) + pane * windows;
-  const space = (width - used) / (order.length + 2);
-  let x = gap + 0.15 + lift + space;
-  for (const what of order) {
-    const w = what === 'window' ? pane : what === 'board' ? 1.9 : 1.3;
-    if (what === 'window') {
-      holes.push({ from: x + 0.06, to: x + w - 0.06, low: 1.3, high: 2.72 });
-      parts.push(at(windowFrame(w - 0.12, 1.42), x + w / 2, 2.01, 0));
-    } else parts.push(at(what === 'board' ? whiteboard() : noticeBoard(), x + w / 2, 1.86, 0));
-    x += w + space;
-  }
+  const pane = Math.min(2.3, width * 0.127);
+  const windows: Hole[] = WINDOWS_AT.map((k) => ({ from: width * k - pane / 2, to: width * k + pane / 2, low: 1.3, high: 2.72 }));
+  const door: Hole = { from: width * LIFT_AT - LIFT_W / 2, to: width * LIFT_AT + LIFT_W / 2, low: 0, high: 2.15 };
+  const holes = [...windows, door];
+  for (const h of windows) parts.push(at(windowFrame(pane, 1.42), (h.from + h.to) / 2, 2.01, 0));
+  // The rest hangs in the gaps, as large as it fits. `w` is how wide it was made.
+  const hang = (thing: THREE.Object3D, w: number, from: number, to: number) => {
+    thing.scale.setScalar(Math.min(1, (to - from - 0.1) / w));
+    parts.push(at(thing, (from + to) / 2, 1.95, 0));
+  };
+  const sill = 0.15;
+  hang(noticeBoard(), 1.3, 0.02, windows[0].from - sill);
+  hang(framed(0.75, 1.0, POSTERS[4], WHITE), 0.84, windows[0].to + sill, windows[1].from - sill);
+  hang(whiteboard(), 1.9, windows[1].to + sill, door.from - 0.1);
+  // How far a door can slide before it would show in a window.
+  const slide = Math.min(LIFT_W / 2 - 0.08, windows[2].from - door.to, door.from - windows[1].to);
   parts.push(
     wall(width, holes),
     at(cap(width + 0.4, BEHIND + 0.2), width / 2, 0, -BEHIND / 2 - 0.04),
@@ -122,10 +133,11 @@ function backWall(width: number, updates: Update[]): THREE.Object3D[] {
     mesh(new THREE.BoxGeometry(0.2, WALL_H, BEHIND + 0.16), gloss(YELLOW, 0.7, 0.05), -0.1, WALL_H / 2, -BEHIND / 2 - 0.05),
     mesh(new THREE.BoxGeometry(0.2, WALL_H, BEHIND + 0.16), gloss(YELLOW, 0.7, 0.05), width + 0.1, WALL_H / 2, -BEHIND / 2 - 0.05),
     city(width),
-    at(liftDoors(lift, updates), holes[0].from + lift / 2, 0, 0),
+    at(liftDoors(LIFT_W, slide, lift, updates), width * LIFT_AT, 0, 0),
   );
-  const from = holes[1].from + 0.3;
-  const to = holes[holes.length - 1].to - 0.3;
+  // It stays left of the lift, which has no room for it.
+  const from = windows[0].from + 0.3;
+  const to = windows[1].to - 0.3;
   const blimp = airship();
   parts.push(blimp);
   updates.push((time) => {
@@ -239,8 +251,8 @@ const BOARD: Patch = [0, 0, 1024, 620];
 const NOTES: Patch = [1040, 0, 600, 460];
 const CLOCK: Patch = [1660, 0, 384, 384];
 const LIFT: Patch = [1040, 480, 320, 100];
-const MIND: Patch = [1400, 480, 240, 320];
-const POSTERS: Patch[] = [0, 1, 2, 3].map((i) => [i * 300, 640, 288, 384]);
+const MIND: Patch = [1740, 740, 210, 280];
+const POSTERS: Patch[] = [0, 1, 2, 3, 4].map((i) => [i * 300, 640, 288, 384]);
 const DAYS: Patch = [1660, 480, 384, 240];
 
 let printsMaterial: THREE.Material | undefined;
@@ -264,7 +276,7 @@ const print = (w: number, h: number, patch: Patch) => {
         c.fillRect(0, 0, w, h);
         c.fillStyle = '#ffffff';
         c.font = headline(44);
-        ['MIND', 'THE', 'EVERY-', 'THING'].forEach((t, i) => c.fillText(t, w / 2, 62 + i * 64));
+        ['MIND', 'THE', 'EVERY-', 'THING'].forEach((t, i) => c.fillText(t, w / 2, 50 + i * 60, w - 16));
       }],
       [POSTERS[0], poster('#7d55f5', '#ffffff', ['HANG IN', 'THERE'], 'there is no rail', (c) => {
         c.strokeStyle = '#ffffff';
@@ -300,6 +312,12 @@ const print = (w: number, h: number, patch: Patch) => {
         c.strokeStyle = '#ffffff';
         c.lineWidth = 9;
         for (const y of [150, 184, 218]) c.strokeRect(38, y, 52, 0);
+      })],
+      [POSTERS[4], poster('#ff8a1f', '#ffffff', ['LEAN IN'], 'you have no choice', (c) => {
+        drawBean(c, 150, 208, 58, '#7d55f5', 0.75);
+        c.strokeStyle = '#ffffff';
+        c.lineWidth = 9;
+        for (const y of [190, 222, 254]) c.strokeRect(34, y, 44, 0);
       })],
       [DAYS, (c, w, h) => {
         c.fillStyle = '#1f9d55';
@@ -458,7 +476,7 @@ function noticeBoard(): THREE.Group {
   return group(mesh(box(1.3, 1.02, 0.05, 0.02), gloss(TEAL), 0, 0, 0.008), face);
 }
 
-function liftDoors(w: number, updates: Update[]): THREE.Group {
+function liftDoors(w: number, slide: number, lift: Lift, updates: Update[]): THREE.Group {
   const steel = metal(0xd5dfeb, 0.32);
   const white = gloss(0xffffff, 0.35);
   const h = 2.15;
@@ -479,9 +497,9 @@ function liftDoors(w: number, updates: Update[]): THREE.Group {
     notice,
     mesh(new THREE.BoxGeometry(w, 0.025, 0.09), steel, 0, 0.004, -0.02),
     // The buttons.
-    mesh(box(0.13, 0.28, 0.03, 0.014), steel, -w / 2 - 0.25, 1.12, 0.012),
+    mesh(box(0.12, 0.28, 0.03, 0.014), steel, w / 2 + 0.2, 1.12, 0.012),
   );
-  for (const [y, colour] of [[1.18, 0xffc928], [1.06, WHITE]]) g.add(mesh(new Cylinder(0.034, 0.034, 0.025, 14).rotateX(Math.PI / 2), gloss(colour), -w / 2 - 0.25, y, 0.03));
+  for (const [y, colour] of [[1.18, 0xffc928], [1.06, WHITE]]) g.add(mesh(new Cylinder(0.034, 0.034, 0.025, 14).rotateX(Math.PI / 2), gloss(colour), w / 2 + 0.2, y, 0.03));
   const doors = [-1, 1].map((side) => {
     const leaf = group(
       mesh(new THREE.BoxGeometry(w / 2 - 0.004, h, 0.05), steel),
@@ -493,11 +511,13 @@ function liftDoors(w: number, updates: Update[]): THREE.Group {
     g.add(moving(leaf, 'lift door'));
     return leaf;
   });
-  updates.push((time) => {
-    // Now and then they open a crack, have a look, and think better of it.
+  let open = 0;
+  updates.push((time, dt) => {
+    // Left alone, they open a crack now and then, have a look, and think better of it.
     const t = time % 11;
-    const open = THREE.MathUtils.smoothstep(t, 5, 6.2) * (1 - THREE.MathUtils.smoothstep(t, 8, 8.7));
-    doors.forEach((d, i) => (d.position.x = (i ? 1 : -1) * (w / 4 + open * 0.36)));
+    const peek = 0.45 * THREE.MathUtils.smoothstep(t, 5, 6.2) * (1 - THREE.MathUtils.smoothstep(t, 8, 8.7));
+    open += (THREE.MathUtils.clamp(lift.open ?? peek, 0, 1) - open) * Math.min(1, dt * 8);
+    doors.forEach((d, i) => (d.position.x = (i ? 1 : -1) * (w / 4 + open * slide)));
   });
   return g;
 }
