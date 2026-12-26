@@ -140,6 +140,7 @@ describe('dropping out and coming back', () => {
     const host = await net.join('new', GOOD);
     const tab = fakeStore();
     const lost = await net.join(host.room.state.code, FAR, 1, { tabStorage: tab });
+    const ids = host.room.state.seats.map((s) => s.id);
     await begin(host);
     await net.run(8000);
     // The page goes away without a word.
@@ -153,7 +154,8 @@ describe('dropping out and coming back', () => {
     net.players.push(again);
     await net.run(3000);
     expect(again.start!.seats[1].here).toBe(true);
-    expect(again.room.state.seats).toHaveLength(2);
+    // The scores of a match are kept by these.
+    expect(again.room.state.seats.map((s) => s.id)).toEqual(ids);
     expect(again.start!.play.waiting).toBe(false);
     await finish([host, again]);
   });
