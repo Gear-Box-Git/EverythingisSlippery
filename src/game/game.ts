@@ -10,6 +10,7 @@ import { type Room, resumeRoom } from '../net';
 import { Title } from '../ui/screens/title';
 import type { App } from './app';
 import { OnlineParty, type OnlineSession } from './onlineParty';
+import { desktop } from './desktop';
 import { LocalSession } from './localSession';
 import { MIX, planRounds } from './match';
 import { LocalParty, type Party, type PartySeat } from './party';
@@ -38,9 +39,9 @@ export class Game {
     }
   }
 
-  private enter(room: Room): void {
+  private enter(room: Room, started = false): void {
     const first = this.app.device;
-    const party = new OnlineParty(room, first, allDevices().filter((d) => d !== first));
+    const party = new OnlineParty(room, first, allDevices().filter((d) => d !== first), started);
     party.onEnd = (reason) => {
       this.title();
       this.app.openPanel(new NotePanel(this.app, reason));
@@ -62,10 +63,11 @@ export class Game {
       () =>
         new Title(this.app, {
           play: () => this.choose(this.sofa()),
-          online: () => this.app.openPanel(new OnlinePanel(this.app, (room) => this.enter(room))),
+          online: () => this.app.openPanel(new OnlinePanel(this.app, (room, started) => this.enter(room, started))),
           learn: () => this.solo(LESSON),
           practice: () => this.solo('practice'),
           settings: () => this.app.openPanel(new SettingsPanel(this.app)),
+          quit: () => desktop?.quit(),
         }),
     );
   }

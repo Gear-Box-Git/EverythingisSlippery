@@ -4,6 +4,7 @@ import { startMode } from '../modes/run';
 import type { Json, OnlineRound, OnlineSetup, Room, RoundStart } from '../net';
 import { LOOKS } from '../render/looks';
 import { type Input, NO_INPUT, type World } from '../sim/world';
+import { desktop } from './desktop';
 import { type Played, planRounds } from './match';
 import { MAX_SEATS, type Party, type PartySeat, freeLook } from './party';
 import type { MatchPlan, RoundHooks, RoundRunner, Seat, Session } from './session';
@@ -58,6 +59,7 @@ export class OnlineParty implements Party {
   onChange: Party['onChange'] = null;
   onStart: Party['onStart'] = null;
   onEnd: Party['onEnd'] = null;
+  readonly address: string | null;
   private session: OnlineSession | null = null;
   /** The match this computer is in, or was in last. */
   private matchId = -1;
@@ -67,7 +69,10 @@ export class OnlineParty implements Party {
     readonly room: Room,
     device: Device,
     spare: readonly Device[] = [],
+    /** Whether this computer started the room, and so runs it in the Windows app. */
+    started = false,
   ) {
+    this.address = started ? (desktop?.address ?? null) : null;
     // After a refresh, all we know is how many sat here.
     this.mine = room.mySeats.map((s, i) => ({ device: i ? (spare[i - 1] ?? device) : device, profile: seen(s.profile) }));
     room.on('change', () => this.changed());

@@ -238,6 +238,13 @@ kbd {
   display: grid;
   text-align: center;
 }
+.address {
+  margin-top: 8px;
+  user-select: text;
+}
+.address b {
+  display: block;
+}
 .code b {
   letter-spacing: 0.14em;
   font-size: 32px;
@@ -420,6 +427,7 @@ kbd {
   place-items: center;
   padding: var(--gap);
   overflow: auto;
+  align-content: safe center;
 }
 .sheet > * {
   pointer-events: auto;

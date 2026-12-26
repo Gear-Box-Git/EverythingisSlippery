@@ -13,13 +13,14 @@ export class OnlinePanel implements Panel {
 
   constructor(
     private readonly app: App,
-    private readonly entered: (room: Room) => void,
+    private readonly entered: (room: Room, started: boolean) => void,
     code = '',
   ) {
     this.el = make(
       'panel',
-      `<form class="card online-card" role="dialog" aria-label="Play online">
-        <h2 class="big huge">Play online</h2>
+      `<form class="card online-card" role="dialog" aria-label="Play on other computers">
+        <h2 class="big huge">Play on other computers</h2>
+        <p>Everyone opens the game on the same home network. One starts a room and the rest type its code.</p>
         <label>Your name<input type="text" name="name" maxlength="12" autocomplete="off" spellcheck="false" value="${esc(settings.name)}" placeholder="Yellow" /></label>
         <button type="button" class="card yellow" data-make data-first>Start a new room</button>
         <label>Or join a friend’s room<input type="text" name="code" class="code-input" maxlength="8" autocomplete="off" spellcheck="false" value="${esc(code)}" placeholder="CODE" /></label>
@@ -47,7 +48,7 @@ export class OnlinePanel implements Panel {
     try {
       const room = await open([{ ...profile(name || LOOKS[0].name, 0) }]);
       if (this.gone) room.leave();
-      else this.entered(room);
+      else this.entered(room, open === createRoom);
     } catch (e) {
       error.textContent = e instanceof Error ? e.message : 'That didn’t work. Try again.';
       this.app.audio.ui('deny');

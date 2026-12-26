@@ -18,6 +18,8 @@ export interface PartySeat {
 export interface Party {
   /** The code others join with, or null when everyone is on this computer. */
   readonly code: string | null;
+  /** Where a friend with only a browser can join, or null. */
+  readonly address: string | null;
   /** Whether this computer picks the game. */
   readonly host: boolean;
   readonly seats: readonly PartySeat[];
@@ -55,6 +57,7 @@ export const freeLook = (seats: readonly { look: number }[], from = 0, step = 1)
 /** Everyone on one sofa. */
 export class LocalParty implements Party {
   readonly code = null;
+  readonly address = null;
   readonly host = true;
   readonly notice = '';
   readonly seats: PartySeat[] = [];

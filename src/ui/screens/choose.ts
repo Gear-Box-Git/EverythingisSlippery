@@ -187,7 +187,7 @@ export class Choose implements Screen {
     setHtml(
       pick(this.el, '.room'),
       code
-        ? `<button class="card code" data-do="copy" aria-label="Copy the room code ${esc(code)}"><small>${performance.now() - this.copied < 2000 && this.copied ? 'Copied' : 'Room code'}</small><b class="big">${esc(code)}</b></button>`
+        ? `<button class="card code" data-do="copy" aria-label="Copy the room code ${esc(code)}"><small>${performance.now() - this.copied < 2000 && this.copied ? 'Copied' : 'Room code'}</small><b class="big">${esc(code)}</b></button>${this.party.address ? `<p class="card address"><small>No game on their computer? In a browser:</small><b>${esc(this.party.address)}</b></p>` : ''}`
         : '',
     );
   }
