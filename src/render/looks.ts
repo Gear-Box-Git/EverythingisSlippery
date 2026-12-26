@@ -1,3 +1,16 @@
+import type { Theme } from '../maps/map';
+
+/** What people wear. Every room has its own, and staff wear theirs anywhere. */
+export type Outfit = 'waiter' | 'chef' | 'office' | 'grocer' | 'thief' | 'guard' | 'bellhop';
+
+export const OUTFIT_FOR: Readonly<Record<Theme, Outfit>> = {
+  restaurant: 'waiter',
+  supermarket: 'grocer',
+  museum: 'thief',
+  lobby: 'bellhop',
+  office: 'office',
+};
+
 /** The five players. Outfits come from the concept pictures. */
 export interface Look {
   name: string;
