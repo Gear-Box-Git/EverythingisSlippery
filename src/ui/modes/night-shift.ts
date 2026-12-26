@@ -426,6 +426,20 @@ function show({ view, root, controls }: ShowContext): ModeShow {
   const grabs = new Set(controls.map((c) => c.grab));
   const cards = new Cards(root, grabs.size === 1 ? [...grabs][0] : 'Grab');
   let time = 0;
+  const duckAt = new THREE.Vector3();
+
+  /** The last thief in the chain stretches for the duck, a little before it is really within reach. */
+  const stretch = (w: World, s: NightState, seen: (b: Body) => Seen): void => {
+    const duck = w.bodies[s.duck];
+    const d = seen(duck);
+    duckAt.set(d.x, d.z + 0.25, d.y);
+    const last = s.links > 0 ? s.chain.indexOf(s.links) : -1;
+    view.characters.forEach((c, i) => {
+      const b = w.bodies[w.players[i].body];
+      const near = i === last && Math.hypot(b.x - duck.x, b.y - duck.y) < PULL.reach + 0.6;
+      c.reachFor = s.mounted && !s.over && (i === s.puller || near) ? duckAt : null;
+    });
+  };
 
   return {
     react(w) {
@@ -453,6 +467,7 @@ function show({ view, root, controls }: ShowContext): ModeShow {
       const s = state(w);
       lasers.draw(s, time, dt);
       way.blow(time);
+      stretch(w, s, seen);
       const g = w.bodies[s.guard];
       guard.draw(w, s, g, seen(g), dt, time);
       chain.draw(w, s, seen, time);

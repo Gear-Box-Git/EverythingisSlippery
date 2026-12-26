@@ -4,3 +4,5 @@ dist
 .DS_Store
 dist-server/
 __pycache__
+dist-desktop/
+release/
