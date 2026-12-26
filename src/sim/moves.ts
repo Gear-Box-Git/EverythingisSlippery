@@ -1,0 +1,476 @@
+import { applyImpulse, closestPoint, closing, contains, invMass } from './collide';
+import { KINDS } from './kinds';
+import { TAU, atan2, clamp, cos, len, sin, wrapAngle } from './math';
+import { BUTTER, DT, FLOP, GRAB, HONEY_FLING_SPEED, SHOVE, SHUFFLE, Surface } from './tuning';
+import { AIR, type Body, Button, FLOOR, type Input, type Player, Pose, type World } from './world';
+
+/** The four moves: shuffle, shove or throw, grab and flop. */
+
+const DEAD_ZONE = 0.18;
+
+const bodyOf = (w: World, p: Player) => w.bodies[p.body];
+const isDown = (p: Player) => p.pose !== Pose.Up;
+const isFixed = (b: Body) => b.mass === 0;
+
+/** What the feet or belly of a body are touching. Rugs hide the floor. */
+export function surfaceUnder(w: World, b: Body): Surface | 'platform' | 'air' {
+  if (b.support === AIR) return 'air';
+  return b.support === FLOOR ? w.floor.at(b.x, b.y) : 'platform';
+}
+
+/** How hard you are pushing: 1, 2 or 3. Only three, so that people can repeat a push exactly. */
+export function notchOf(p: Player): number {
+  if (p.charge < 0) return 0;
+  let n = 0;
+  for (const t of SHOVE.notchTicks) if (p.charge >= t) n++;
+  return n;
+}
+
+/** The exact direction a push goes: your aim, snapped to 64 steps. */
+export function aimOf(p: Player): { x: number; y: number } {
+  const step = TAU / SHOVE.aimSteps;
+  const a = Math.floor(p.facing / step + 0.5) * step;
+  return { x: cos(a), y: sin(a) };
+}
+
+/** Runs one player's controls. Returns true while their feet are driving them along. */
+export function controlPlayer(w: World, index: number, input: Input): boolean {
+  const p = w.players[index];
+  const b = bodyOf(w, p);
+  const held = input.buttons;
+  const pressed = held & ~p.buttons;
+  p.buttons = held;
+  if (!b.alive) return false;
+
+  const mag = Math.min(1, len(input.x, input.y) / 127);
+  const pushing = mag > DEAD_ZONE;
+  const wish = pushing ? atan2(input.y, input.x) : p.facing;
+
+  updatePose(w, index, held, pressed, wish);
+  if (isDown(p)) return false;
+
+  // Turn fast towards a new direction, and slowly when nearly there, for fine aim.
+  const off = wrapAngle(wish - p.facing);
+  const rate = clamp(Math.abs(off) * 9, 1.2, p.charge >= 0 ? 9 : 14) * DT;
+  p.facing = wrapAngle(p.facing + clamp(off, -rate, rate));
+
+  if (pressed & Button.Shove) p.charge = 0;
+  else if (p.charge >= 0 && held & Button.Shove) p.charge++;
+  if (p.charge >= 0 && !(held & Button.Shove)) {
+    release(w, index);
+    p.charge = -1;
+  }
+
+  updateGrab(w, index, held, pressed);
+
+  // While you wind up a push, the stick aims it and your feet stay still.
+  return pushing && p.charge < 0 ? shuffle(w, p, b, cos(wish), sin(wish), mag) : false;
+}
+
+// --- Shuffle ---------------------------------------------------------------
+
+function shuffle(w: World, p: Player, b: Body, dx: number, dy: number, mag: number): boolean {
+  const under = surfaceUnder(w, b);
+  if (under === 'air') return false;
+  const rug = under === 'platform' ? w.bodies[b.support] : null;
+  const floor = under === 'platform' ? Surface.Wax : under === Surface.Wax && p.butter > 0 ? Surface.Butter : under;
+  const accel = (rug ? SHUFFLE.rugAccel : SHUFFLE.accel[floor]) * mag * DT;
+  const top = (rug ? SHUFFLE.rugTopSpeed : SHUFFLE.topSpeed[floor]) * mag;
+  const bend = (rug ? SHUFFLE.rugBend : SHUFFLE.bend[floor]) * mag * DT;
+
+  // Feet work against whatever they stand on.
+  const baseX = rug ? rug.vx - rug.spin * (b.y - rug.y) : 0;
+  const baseY = rug ? rug.vy + rug.spin * (b.x - rug.x) : 0;
+  const vx = b.vx - baseX;
+  const vy = b.vy - baseY;
+  const speed = len(vx, vy);
+  let nx = vx;
+  let ny = vy;
+  let driving = false;
+
+  if (speed < SHUFFLE.commitSpeed) {
+    const ex = dx * top - vx;
+    const ey = dy * top - vy;
+    const e = len(ex, ey);
+    const k = e > accel ? accel / e : 1;
+    nx += ex * k;
+    ny += ey * k;
+    driving = true;
+  } else {
+    const fx = vx / speed;
+    const fy = vy / speed;
+    const along = dx * fx + dy * fy;
+    const side = dy * fx - dx * fy;
+    let out = speed;
+    if (along > 0 && speed < top) {
+      out = Math.min(top, speed + accel * along);
+      driving = true;
+    }
+    // Turning keeps the speed, so a bend never works as a brake.
+    const turn = (side * bend) / speed;
+    nx = (fx * cos(turn) - fy * sin(turn)) * out;
+    ny = (fx * sin(turn) + fy * cos(turn)) * out;
+  }
+
+  const jx = (nx - vx) * b.mass;
+  const jy = (ny - vy) * b.mass;
+  applyImpulse(b, jx, jy, b.x, b.y);
+  if (rug) applyImpulse(rug, -jx, -jy, b.x, b.y);
+  return driving;
+}
+
+// --- Shove and throw -------------------------------------------------------
+
+export type Push =
+  | { type: 'throw'; item: Body }
+  | { type: 'shove'; target: Body; x: number; y: number }
+  | { type: 'sock' }
+  | { type: 'none' };
+
+/** What would happen if this player let go of shove right now. */
+export function planPush(w: World, index: number, notch: number): Push {
+  const p = w.players[index];
+  if (p.carrying >= 0) return { type: 'throw', item: w.bodies[p.carrying] };
+  const b = bodyOf(w, p);
+  const aim = aimOf(p);
+  let best: Push = { type: 'none' };
+  let bestScore = Infinity;
+  for (const t of w.bodies) {
+    if (!t.alive || t === b || t.heldBy >= 0 || t.id === b.support || KINDS[t.kind].flat || t.z > 1.3) continue;
+    if (t.support === p.body) continue;
+    const q = closestPoint(t, b.x, b.y);
+    const dx = q.x - b.x;
+    const dy = q.y - b.y;
+    const d = len(dx, dy);
+    if (d - b.r > SHOVE.reach) continue;
+    const dot = d > 0 ? (dx * aim.x + dy * aim.y) / d : 1;
+    if (dot < SHOVE.cone) continue;
+    // Prefer the thing you aim at, then the thing that will send you furthest.
+    const heft = isFixed(t) ? 1 : t.mass / (t.mass + b.mass);
+    const score = d - b.r + (1 - dot) * 0.8 - heft * 0.4;
+    if (score < bestScore) {
+      bestScore = score;
+      best = { type: 'shove', target: t, x: q.x, y: q.y };
+    }
+  }
+  if (best.type === 'none' && notch >= 3 && p.socks > 0) return { type: 'sock' };
+  return best;
+}
+
+/**
+ * How hard to push `target` away. Arms always do the same amount of work, so
+ * a heavier target moves less and sends you further.
+ */
+function pushImpulse(me: number, target: number, notch: number): number {
+  const v = SHOVE.wallSpeed * SHOVE.notchPower[notch - 1];
+  const shared = target === 0 ? me : (me * target) / (me + target);
+  return v * Math.sqrt(me * shared);
+}
+
+function release(w: World, index: number): void {
+  const p = w.players[index];
+  const b = bodyOf(w, p);
+  const notch = notchOf(p);
+  const push = planPush(w, index, notch);
+  const aim = aimOf(p);
+
+  if (push.type === 'none') {
+    w.events.push({ type: 'whiff', player: index });
+    return;
+  }
+  if (push.type === 'shove') {
+    const t = push.target;
+    letGo(p);
+    const reduced = 1 / (invMass(b) + invMass(t));
+    // Your arms first soak up the speed you arrived with, so the push itself is always the same.
+    const arrival = Math.max(0, -closing(b, t, aim.x, aim.y, push.x, push.y));
+    const j = pushImpulse(b.mass, t.mass, notch) + arrival * reduced;
+    applyImpulse(b, -aim.x * j, -aim.y * j, b.x, b.y);
+    applyImpulse(t, aim.x * j, aim.y * j, push.x, push.y);
+    w.events.push({ type: 'shove', player: index, target: t.id, notch, x: push.x, y: push.y });
+    const other = w.players.findIndex((o) => o.body === t.id);
+    if (other >= 0 && notch === 3) dropCarried(w, other);
+    return;
+  }
+
+  let item: Body;
+  if (push.type === 'sock') {
+    item = spawnSock(w, b);
+    p.socks--;
+    w.events.push({ type: 'sock', player: index });
+  } else {
+    item = push.item;
+    detach(w, p);
+    w.events.push({ type: 'throw', player: index, item: item.id, notch });
+  }
+  // Holding on to something while you throw would swallow the kick.
+  letGo(p);
+  const j = pushImpulse(b.mass, item.mass, notch);
+  b.vx -= (aim.x * j) / b.mass;
+  b.vy -= (aim.y * j) / b.mass;
+  const speed = Math.min(SHOVE.maxThrowSpeed * SHOVE.notchPower[notch - 1], j / item.mass);
+  placeInFront(w, b, item, aim.x, aim.y, SHOVE.throwHeight);
+  item.vx += aim.x * speed;
+  item.vy += aim.y * speed;
+  item.vz = SHOVE.throwLift;
+  item.ignore = b.id;
+  item.ignoreTicks = 14;
+}
+
+function spawnSock(w: World, from: Body): Body {
+  // Reuse a sock that has been put back on, so the list of bodies can't grow for ever.
+  let s = w.bodies.find((o) => o.kind === 'sock' && !o.alive);
+  if (!s) {
+    s = { ...from, id: w.bodies.length, kind: 'sock' };
+    w.bodies.push(s);
+  }
+  const def = KINDS.sock;
+  s.alive = true;
+  s.r = s.hx = s.hy = def.r!;
+  s.h = def.h;
+  s.mass = def.mass;
+  s.angle = 0;
+  s.spin = 0;
+  s.heldBy = -1;
+  s.vx = from.vx;
+  s.vy = from.vy;
+  s.support = AIR;
+  return s;
+}
+
+/** Puts an item at arm's length, or on the spot when a wall is in the way. */
+function placeInFront(w: World, b: Body, item: Body, ax: number, ay: number, z: number): void {
+  const d = b.r + item.r * 0.6;
+  const x = b.x + ax * d;
+  const y = b.y + ay * d;
+  const blocked = w.bodies.some((o) => {
+    if (!o.alive || !isFixed(o) || z > o.z + o.h) return false;
+    const q = closestPoint(o, x, y);
+    return q.inside || len(q.x - x, q.y - y) < item.r;
+  });
+  item.x = blocked ? b.x : x;
+  item.y = blocked ? b.y : y;
+  item.z = z;
+  item.support = AIR;
+}
+
+// --- Grab ------------------------------------------------------------------
+
+export function gripPoint(w: World, p: Player): { x: number; y: number } {
+  const t = w.bodies[p.gripping];
+  const c = cos(t.angle);
+  const s = sin(t.angle);
+  return { x: t.x + p.gripX * c - p.gripY * s, y: t.y + p.gripX * s + p.gripY * c };
+}
+
+function letGo(p: Player): void {
+  if (p.gripping >= 0) p.grabLocked = true;
+  p.gripping = -1;
+}
+
+function detach(w: World, p: Player): void {
+  const item = w.bodies[p.carrying];
+  const b = bodyOf(w, p);
+  item.heldBy = -1;
+  item.support = AIR;
+  item.vx = b.vx;
+  item.vy = b.vy;
+  item.vz = 0;
+  item.spin = 0;
+  b.mass -= item.mass;
+  p.carrying = -1;
+  p.grabLocked = true;
+}
+
+/** Lets go of whatever they carry. It keeps their speed and flies on. */
+export function dropCarried(w: World, index: number, lift = 0.8): void {
+  const p = w.players[index];
+  if (p.carrying < 0) return;
+  const item = w.bodies[p.carrying];
+  const b = bodyOf(w, p);
+  detach(w, p);
+  placeInFront(w, b, item, cos(p.facing), sin(p.facing), SHOVE.throwHeight * 0.8);
+  item.vz = lift;
+  item.ignore = b.id;
+  item.ignoreTicks = 14;
+  w.events.push({ type: 'drop', player: index });
+}
+
+function updateGrab(w: World, index: number, held: number, pressed: number): void {
+  const p = w.players[index];
+  if (pressed & Button.Grab && p.carrying >= 0) {
+    dropCarried(w, index, 0);
+    return;
+  }
+  if (!(held & Button.Grab)) {
+    p.gripping = -1;
+    p.grabLocked = false;
+    return;
+  }
+  if (p.gripping >= 0 && !w.bodies[p.gripping].alive) p.gripping = -1;
+  // Keep reaching while the button is held, so you can catch things as you fly past.
+  if (p.carrying >= 0 || p.gripping >= 0 || p.grabLocked) return;
+
+  const b = bodyOf(w, p);
+  const fx = cos(p.facing);
+  const fy = sin(p.facing);
+  let best: Body | null = null;
+  let bestScore = Infinity;
+  let at = { x: 0, y: 0 };
+  for (const t of w.bodies) {
+    if (!t.alive || t === b || t.heldBy >= 0 || t.id === b.support || t.z > 1.6) continue;
+    // Hands meet hands, and they slide round a post, so both are held by the middle.
+    const byMiddle = t.kind === 'player' || KINDS[t.kind].post;
+    const q = closestPoint(t, b.x, b.y);
+    if (q.inside && KINDS[t.kind].flat) continue;
+    const dx = q.x - b.x;
+    const dy = q.y - b.y;
+    const d = len(dx, dy);
+    if (d - b.r > GRAB.reach) continue;
+    const dot = d > 0 ? (dx * fx + dy * fy) / d : 1;
+    const score = d - b.r + (1 - dot) * 0.35;
+    if (score < bestScore) {
+      bestScore = score;
+      best = t;
+      at = byMiddle ? { x: t.x, y: t.y } : q;
+    }
+  }
+  if (!best) return;
+  if (best.kind === 'sock' && p.socks < 2) {
+    best.alive = false;
+    p.socks++;
+    p.grabLocked = true;
+    w.events.push({ type: 'pickup', player: index });
+  } else if (best.kind !== 'player' && best.mass > 0 && best.mass <= GRAB.carryMass) {
+    pickUp(w, index, best);
+  } else {
+    const c = cos(best.angle);
+    const s = sin(best.angle);
+    const dx = at.x - best.x;
+    const dy = at.y - best.y;
+    p.gripping = best.id;
+    p.gripX = dx * c + dy * s;
+    p.gripY = dy * c - dx * s;
+    p.gripLength = Math.max(b.r + 0.1, len(at.x - b.x, at.y - b.y));
+    w.events.push({ type: 'grip', player: index });
+  }
+}
+
+function pickUp(w: World, index: number, item: Body): void {
+  const p = w.players[index];
+  const b = bodyOf(w, p);
+  // Catching something heavy that is moving takes you with it.
+  const total = b.mass + item.mass;
+  b.vx = (b.vx * b.mass + item.vx * item.mass) / total;
+  b.vy = (b.vy * b.mass + item.vy * item.mass) / total;
+  b.mass = total;
+  item.heldBy = index;
+  p.carrying = item.id;
+  w.events.push({ type: 'pickup', player: index });
+}
+
+/** Keeps a carried item in its player's hands. */
+export function followHands(w: World, p: Player): void {
+  if (p.carrying < 0) return;
+  const b = bodyOf(w, p);
+  const item = w.bodies[p.carrying];
+  const d = b.r + item.r * 0.6;
+  item.x = b.x + cos(p.facing) * d;
+  item.y = b.y + sin(p.facing) * d;
+  item.z = b.z + 0.62;
+  item.angle = p.facing;
+  item.vx = b.vx;
+  item.vy = b.vy;
+}
+
+// --- Flop ------------------------------------------------------------------
+
+function updatePose(w: World, index: number, held: number, pressed: number, wish: number): void {
+  const p = w.players[index];
+  const b = bodyOf(w, p);
+  p.poseTicks++;
+  if (p.safeTicks > 0) p.safeTicks--;
+  switch (p.pose) {
+    case Pose.Up:
+      if (pressed & Button.Flop) {
+        fallOver(w, index, Pose.Flop);
+        const speed = len(b.vx, b.vy);
+        const moving = speed > 0.5;
+        const dx = moving ? b.vx / speed : cos(wish);
+        const dy = moving ? b.vy / speed : sin(wish);
+        p.facing = moving ? atan2(dy, dx) : wish;
+        b.vx += dx * FLOP.lunge;
+        b.vy += dy * FLOP.lunge;
+        w.events.push({ type: 'flop', player: index });
+      }
+      break;
+    case Pose.Flop:
+      if (p.poseTicks >= FLOP.minTicks && !(held & Button.Flop) && hasHeadroom(w, b)) startGettingUp(w, index);
+      break;
+    case Pose.Tumble:
+      if (p.poseTicks >= FLOP.tumbleTicks && hasHeadroom(w, b)) startGettingUp(w, index);
+      break;
+    case Pose.GettingUp:
+      if (p.poseTicks >= FLOP.getUpTicks) {
+        p.pose = Pose.Up;
+        p.poseTicks = 0;
+        p.safeTicks = FLOP.safeTicks;
+        b.h = KINDS.player.h;
+      }
+      break;
+  }
+}
+
+function fallOver(w: World, index: number, pose: Pose): void {
+  const p = w.players[index];
+  dropCarried(w, index);
+  letGo(p);
+  p.charge = -1;
+  p.pose = pose;
+  p.poseTicks = 0;
+  bodyOf(w, p).h = FLOP.height;
+}
+
+export function knockOver(w: World, index: number): void {
+  const p = w.players[index];
+  if (isDown(p) || p.safeTicks > 0) return;
+  fallOver(w, index, Pose.Tumble);
+  w.events.push({ type: 'knock', player: index });
+}
+
+function startGettingUp(w: World, index: number): void {
+  const p = w.players[index];
+  p.pose = Pose.GettingUp;
+  p.poseTicks = 0;
+  // Full height straight away, so nothing can slide over someone who is half up.
+  bodyOf(w, p).h = KINDS.player.h;
+  w.events.push({ type: 'getup', player: index });
+}
+
+/** You can't stand up while part of you is still under a table. */
+function hasHeadroom(w: World, b: Body): boolean {
+  return !w.bodies.some((o) => {
+    if (!o.alive || o === b || !KINDS[o.kind].gap || o.heldBy >= 0) return false;
+    const q = closestPoint(o, b.x, b.y);
+    return contains(o, b.x, b.y) || len(q.x - b.x, q.y - b.y) < b.r;
+  });
+}
+
+// --- Socks -----------------------------------------------------------------
+
+/** Butter sticks to socks and honey stops whatever is in them. */
+export function updateSocks(w: World, index: number, moved: number): void {
+  const p = w.players[index];
+  const b = bodyOf(w, p);
+  const under = surfaceUnder(w, b);
+  if (under === Surface.Butter) p.butter = BUTTER.trailMetres;
+  else if (under === Surface.Honey) {
+    p.butter = 0;
+    if (p.carrying >= 0 && len(b.vx, b.vy) > HONEY_FLING_SPEED) dropCarried(w, index);
+  } else if (under === Surface.Wax && p.butter > 0 && moved > 0) {
+    // The trail thins out as it runs dry.
+    const left = p.butter / BUTTER.trailMetres;
+    w.floor.paint(b.x, b.y, BUTTER.trailRadius * (0.55 + 0.45 * left), Surface.Butter, true);
+    p.butter = Math.max(0, p.butter - moved);
+  }
+}
