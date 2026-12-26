@@ -21,10 +21,13 @@ const CATCH_SPEED = 1.2;
 const HOLD_TICKS = 0.4 * TICK_RATE;
 /** How far a throw must send you, in metres. */
 const THROW_SLIDE = 2;
+/** Loose extinguishers fall from the ceiling again this often, in case one is stuck behind a desk. */
+const JET_AGAIN = 20 * TICK_RATE;
 /** How long to spray from a chair. */
 const JET_TICKS = 0.8 * TICK_RATE;
 const STOPPED = 0.35;
-const STOP_TICKS = 0.5 * TICK_RATE;
+/** How long to stand still by the lift. */
+export const STOP_TICKS = 0.5 * TICK_RATE;
 
 /** What the tutorial keeps in `world.mode`. Lists have one entry per player. */
 export interface TutorialState {
@@ -85,6 +88,7 @@ export const tutorial: GameMode = {
       if (++s.passed >= PAUSE_TICKS) nextLesson(w, s);
       return;
     }
+    if (s.lesson === Lesson.Jet && s.ticks % JET_AGAIN === 0) dropLooseJets(w);
     w.players.forEach((_, i) => {
       if (!s.done[i] && attempt(w, s, i)) {
         s.done[i] = 1;
@@ -144,6 +148,15 @@ function nextLesson(w: World, s: TutorialState): void {
     DROPS.forEach((d, i) => drop(d.kind, d.x, s.dropY[i]));
   }
   if (s.lesson === Lesson.Jet) w.players.forEach((_, i) => drop('extinguisher', ...JETS[i % JETS.length]));
+}
+
+function dropLooseJets(w: World): void {
+  let k = 0;
+  for (const b of w.bodies) {
+    if (b.kind !== 'extinguisher') continue;
+    const [x, y] = JETS[k++ % JETS.length];
+    if (b.alive && b.heldBy < 0) Object.assign(b, { x, y, z: 3, vx: 0, vy: 0, vz: 0, spin: 0, support: AIR });
+  }
 }
 
 /** The nearest place to `y` that no rug or desk covers, so that every spill can be stepped in. */

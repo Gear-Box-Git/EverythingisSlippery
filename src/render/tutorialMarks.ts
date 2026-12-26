@@ -137,7 +137,8 @@ export class TutorialMarks {
   private readonly arrowShape = floorArrow();
   private readonly throwArrows = new THREE.Group();
   private readonly ink: THREE.MeshBasicMaterial[];
-  private readonly you = label('You go this way', true);
+  /** Made at the first throw, when the font is sure to be there. */
+  private you: THREE.Sprite | null = null;
   private readonly things = new Map<string, THREE.Sprite>();
   private time = 0;
   private left = 0;
@@ -150,8 +151,8 @@ export class TutorialMarks {
     me.position.set(-0.9, 0.05, 0);
     me.rotation.y = Math.PI;
     this.throwArrows.add(it, me);
-    this.throwArrows.visible = this.you.visible = false;
-    this.object.add(this.throwArrows, this.you);
+    this.throwArrows.visible = false;
+    this.object.add(this.throwArrows);
   }
 
   /** Shows which way each of them goes. `ax`, `ay` is the way the thing was thrown. */
@@ -166,6 +167,7 @@ export class TutorialMarks {
       this.object.add(its);
     }
     for (const s of this.things.values()) s.visible = s === its;
+    if (!this.you) this.object.add((this.you = label('You go this way', true)));
     this.you.visible = true;
     const place = (s: THREE.Sprite, d: number) => {
       const half = s.scale.x / 2;
@@ -176,6 +178,10 @@ export class TutorialMarks {
     };
     place(its, 2.1);
     place(this.you, -2.1);
+  }
+
+  private labels(): THREE.Sprite[] {
+    return [...(this.you ? [this.you] : []), ...this.things.values()];
   }
 
   /** Drops the arrows early, when the lesson moves on. */
@@ -198,7 +204,7 @@ export class TutorialMarks {
     const seen = Math.min(1, this.left / 0.4);
     this.throwArrows.visible = seen > 0;
     for (const m of this.ink) m.opacity = seen;
-    for (const s of [this.you, ...this.things.values()]) {
+    for (const s of this.labels()) {
       s.material.opacity = seen;
       if (!seen) s.visible = false;
     }
@@ -210,6 +216,6 @@ export class TutorialMarks {
     this.pointerShape.dispose();
     this.arrowShape.dispose();
     for (const m of this.ink) m.dispose();
-    for (const s of [this.you, ...this.things.values()]) freeLabel(s);
+    for (const s of this.labels()) freeLabel(s);
   }
 }

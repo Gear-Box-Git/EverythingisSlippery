@@ -152,29 +152,6 @@ export class Effects {
     this.object.add(this.balls.mesh, this.lines.mesh, this.sprites.mesh);
   }
 
-  /** A stream of foam from a point, along (dx, dz). */
-  jet(x: number, y: number, z: number, dx: number, dz: number, colour: number): void {
-    for (let i = 0; i < 2; i++) {
-      const k = this.next++ % MAX;
-      const s = 4.5 + Math.random() * 2;
-      const side = (Math.random() - 0.5) * 1.3;
-      this.bits[k] = {
-        x,
-        y,
-        z,
-        vx: dx * s - dz * side,
-        vy: (Math.random() - 0.35) * 1.1,
-        vz: dz * s + dx * side,
-        size: 0.13 + Math.random() * 0.12,
-        life: 0.35 + Math.random() * 0.2,
-        age: 0,
-        fall: 0,
-      };
-      this.object.setColorAt(k, this.colour.set(colour));
-    }
-    this.object.instanceColor!.needsUpdate = true;
-  }
-
   update(dt: number): void {
     this.clock.value += dt;
     this.balls.rest();
