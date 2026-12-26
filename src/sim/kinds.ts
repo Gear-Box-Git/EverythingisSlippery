@@ -23,6 +23,8 @@ export interface KindDef {
   spill?: { surface: Surface; radius: number };
   /** Flat enough to walk on, so nothing bumps into it. */
   flat?: boolean;
+  /** Carried in one hand, so the other can still shove and hang on. Things can be stacked on it. */
+  oneHand?: boolean;
 }
 
 const kinds = {
@@ -51,7 +53,7 @@ const kinds = {
   extinguisher: { r: 0.12, h: 0.48, mass: 8 },
 
   // Restaurant.
-  tray: { r: 0.24, h: 0.04, mass: 4 },
+  tray: { r: 0.24, h: 0.04, mass: 4, oneHand: true },
   drink: { r: 0.08, h: 0.24, mass: 3 },
 
   // Supermarket.

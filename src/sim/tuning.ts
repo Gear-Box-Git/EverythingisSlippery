@@ -62,6 +62,16 @@ export const GRAB = {
   pullIn: 1.2,
 };
 
+export const TRAY = {
+  /** Height of a tray above its player's feet, and how far it is held out from them. */
+  height: 1.2,
+  reach: 0.22,
+  /** Height that each thing adds to a pile. */
+  step: 0.17,
+  /** Extra speed of each thing above the last, when a whole pile goes flying. */
+  scatter: 0.3,
+};
+
 export const FLOP = {
   frictionScale: 0.5,
   lunge: 1.0,
