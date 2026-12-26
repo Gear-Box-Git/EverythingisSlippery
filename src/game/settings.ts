@@ -7,8 +7,8 @@ export interface Settings {
   sound: number;
   music: number;
   quality: Quality;
-  /** The line on the floor: how strong it is, from 0 (off) to 1. */
-  line: number;
+  /** The line on the floor that shows where a slide will go. */
+  line: boolean;
   /** Names over heads, for telling people apart without colour. */
   names: boolean;
   rumble: boolean;
@@ -25,7 +25,7 @@ const STANDARD: Settings = {
   sound: 0.9,
   music: 0.6,
   quality: 'auto',
-  line: 0.7,
+  line: true,
   names: false,
   rumble: true,
   keys: {},
