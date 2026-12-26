@@ -1,11 +1,12 @@
 import { office } from '../../maps/office';
 import { contains } from '../../sim/collide';
+import { KINDS, type Kind } from '../../sim/kinds';
 import { len } from '../../sim/math';
 import { surfaceUnder } from '../../sim/moves';
 import { Surface, TICK_RATE } from '../../sim/tuning';
 import { AIR, type Body, Button, Pose, type World, addBody } from '../../sim/world';
 import type { GameMode } from '../mode';
-import { ALL_FLOORS, DROPS, FloorBit, HEAVY_ENOUGH, LESSON_COUNT, LIFT_SPOT, Lesson, Miss, SHOVE_SPOT, SHUFFLE_SPOT, type Spot } from './lessons';
+import { ALL_FLOORS, DROPS, FloorBit, HEAVY_ENOUGH, JETS, LESSON_COUNT, LIFT_SPOT, Lesson, Miss, SHOVE_SPOT, SHUFFLE_SPOT, type Spot } from './lessons';
 
 /** A breath between lessons, to read "Nice" and see where the slide ends. */
 export const PAUSE_TICKS = 1.6 * TICK_RATE;
@@ -20,6 +21,8 @@ const CATCH_SPEED = 1.2;
 const HOLD_TICKS = 0.4 * TICK_RATE;
 /** How far a throw must send you, in metres. */
 const THROW_SLIDE = 2;
+/** How long to spray from a chair. */
+const JET_TICKS = 0.8 * TICK_RATE;
 const STOPPED = 0.35;
 const STOP_TICKS = 0.5 * TICK_RATE;
 
@@ -45,6 +48,8 @@ export interface TutorialState {
   floors: number[];
   miss: number[];
   skip: number[];
+  /** How far down the room each spill landed. One per spill, not per player. */
+  dropY: number[];
 }
 
 export const tutorialState = (w: World) => w.mode as unknown as TutorialState;
@@ -55,12 +60,12 @@ export const tutorial: GameMode = {
   id: 'office',
   name: 'First day at the office',
   kind: 'lesson',
-  tagline: 'Seven quick lessons in getting about without grip.',
+  tagline: 'Eight quick lessons in getting about without grip.',
   rules: [],
   minPlayers: 1,
   map: office,
   setup(w) {
-    Object.assign(w.mode, { lesson: 0, ticks: 0, passed: -1, first: -1, finished: 0 });
+    Object.assign(w.mode, { lesson: 0, ticks: 0, passed: -1, first: -1, finished: 0, dropY: [] });
     for (const key of LISTS) w.mode[key] = w.players.map(() => 0);
   },
   step(w, inputs) {
@@ -119,12 +124,23 @@ function nextLesson(w: World, s: TutorialState): void {
   // Fresh socks, so that a thrown one never makes the next lesson harder.
   for (const p of w.players) p.socks = 2;
   for (const b of w.bodies) if (b.kind === 'sock' && b.heldBy < 0) b.alive = false;
+  const drop = (kind: Kind, x: number, y: number) => {
+    addBody(w, kind, x, y, { z: 3 }).support = AIR;
+  };
   if (s.lesson === Lesson.Floors) {
-    for (const d of DROPS) {
-      const b = addBody(w, d.kind, d.x, d.y, { z: 3 });
-      b.support = AIR;
-    }
+    s.dropY = DROPS.map((d) => clearOf(w, d.x, d.y));
+    DROPS.forEach((d, i) => drop(d.kind, d.x, s.dropY[i]));
   }
+  if (s.lesson === Lesson.Jet) w.players.forEach((_, i) => drop('extinguisher', ...JETS[i % JETS.length]));
+}
+
+/** The nearest place to `y` that no rug or desk covers, so that every spill can be stepped in. */
+function clearOf(w: World, x: number, y: number): number {
+  for (const step of [0, -1.2, 1.2, -2.4, 2.4]) {
+    const covered = w.bodies.some((b) => (b.kind === 'rug' || b.kind === 'desk') && len(b.x - x, b.y - y - step) < b.hx + 0.5);
+    if (!covered) return y + step;
+  }
+  return y;
 }
 
 const inside = (b: Body, s: Spot) => len(b.x - s.x, b.y - s.y) < s.r;
@@ -169,6 +185,7 @@ function attempt(w: World, s: TutorialState, i: number): boolean {
       return s.armed[i] === 1 && len(b.x - s.fromX[i], b.y - s.fromY[i]) > THROW_SLIDE;
 
     case Lesson.Flop: {
+      if (p.riding >= 0) s.miss[i] = Miss.SatDown;
       const under = w.bodies.some((d) => d.kind === 'desk' && contains(d, b.x, b.y));
       if (under && p.pose === Pose.Flop) s.armed[i] = 1;
       if (p.pose === Pose.Up && hitDesk(w, b)) s.miss[i] = Miss.StoodAtDesk;
@@ -181,11 +198,28 @@ function attempt(w: World, s: TutorialState, i: number): boolean {
       if (under === Surface.Butter) s.floors[i] |= FloorBit.Butter;
       else if (under === Surface.Suds) s.floors[i] |= FloorBit.Suds;
       else if (under === Surface.Honey) s.floors[i] |= FloorBit.Honey;
-      else if (under === 'platform' && w.bodies[b.support].kind === 'rug') s.floors[i] |= FloorBit.Rug;
+      else if (under === 'platform' && w.bodies[b.support].kind === 'rug') {
+        s.floors[i] |= FloorBit.Rug;
+        // A rug can slide on top of a spill and hide it for good, so that counts as well.
+        const hidden = w.floor.at(b.x, b.y);
+        if (hidden !== Surface.Wax) s.floors[i] |= 1 << (hidden - 1);
+      }
       return s.floors[i] === ALL_FLOORS;
     }
 
+    case Lesson.Jet: {
+      // It never runs dry in here, so nobody has to go looking for another.
+      const held = p.carrying >= 0 ? w.bodies[p.carrying] : null;
+      if (held?.kind === 'extinguisher' && held.fuel < 60) held.fuel = KINDS.extinguisher.jet?.ticks ?? 0;
+      if (!w.events.some((e) => e.type === 'spray' && e.player === i)) return false;
+      if (p.riding >= 0) s.hold[i]++;
+      else s.miss[i] = Miss.OnFoot;
+      return s.hold[i] >= JET_TICKS;
+    }
+
     case Lesson.Lift:
+      if (p.riding >= 0) s.miss[i] = Miss.SatDown;
+      else if (s.miss[i] === Miss.SatDown) s.miss[i] = Miss.None;
       if (!inside(b, LIFT_SPOT)) {
         s.hold[i] = 0;
         return false;

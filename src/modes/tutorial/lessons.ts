@@ -3,12 +3,12 @@ import { KINDS } from '../../sim/kinds';
 import type { World } from '../../sim/world';
 
 /** The order they are taught in. The numbers are kept in `world.mode.lesson`. */
-export const Lesson = { Shuffle: 0, Shove: 1, Grab: 2, Throw: 3, Flop: 4, Floors: 5, Lift: 6 } as const;
+export const Lesson = { Shuffle: 0, Shove: 1, Grab: 2, Throw: 3, Flop: 4, Floors: 5, Jet: 6, Lift: 7 } as const;
 export type Lesson = (typeof Lesson)[keyof typeof Lesson];
-export const LESSON_COUNT = 7;
+export const LESSON_COUNT = 8;
 
 /** What went wrong last, so the screen can say something useful about it. */
-export const Miss = { None: 0, NoPush: 1, LooseGrab: 2, SlowGrab: 3, LightThrow: 4, StoodAtDesk: 5, TooFast: 6 } as const;
+export const Miss = { None: 0, NoPush: 1, LooseGrab: 2, SlowGrab: 3, LightThrow: 4, StoodAtDesk: 5, TooFast: 6, SatDown: 7, OnFoot: 8 } as const;
 export type Miss = (typeof Miss)[keyof typeof Miss];
 
 export interface Spot {
@@ -31,6 +31,15 @@ export const DROPS = [
   { kind: 'soap', x: 7.1, y: 6.2 },
   { kind: 'honeyJar', x: 10.1, y: 6.4 },
 ] as const;
+
+/** Where fire extinguishers land. There is one for each player. */
+export const JETS: readonly [number, number][] = [
+  [6.2, 4.9],
+  [7.8, 4.9],
+  [4.6, 5.0],
+  [9.4, 5.0],
+  [7.0, 7.8],
+];
 
 /** Lighter things than this barely move the thrower. */
 export const HEAVY_ENOUGH = 8;
@@ -65,9 +74,14 @@ export function targets(w: World): Target[] {
         .map((b) => ({ x: b.x, y: b.y, z: KINDS.desk.h }));
     case Lesson.Floors: {
       const rug = w.bodies.find((b) => b.kind === 'rug')!;
+      const dropY = w.mode.dropY as number[];
       const names = ['Butter', 'Suds', 'Honey'] as const;
-      return [...DROPS.map((d, i) => ({ x: d.x, y: d.y, z: 0, floor: names[i] })), { x: rug.x, y: rug.y, z: 0, floor: 'Rug' as const }];
+      return [...DROPS.map((d, i) => ({ x: d.x, y: dropY[i] ?? d.y, z: 0, floor: names[i] })), { x: rug.x, y: rug.y, z: 0, floor: 'Rug' as const }];
     }
+    case Lesson.Jet:
+      return w.bodies
+        .filter((b) => b.alive && ((b.kind === 'extinguisher' && b.heldBy < 0) || (b.kind === 'officeChair' && w.players.every((p) => p.riding !== b.id))))
+        .map((b) => ({ x: b.x, y: b.y, z: b.z + b.h }));
     case Lesson.Lift:
       return [ring(LIFT_SPOT)];
     default:

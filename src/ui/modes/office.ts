@@ -1,4 +1,4 @@
-import type { ModeEntry, ModeShow, ShowContext } from '../../game/registry';
+import type { Controls, ModeEntry, ModeShow, ShowContext } from '../../game/registry';
 import { tutorial, tutorialState } from '../../modes/tutorial';
 import { FloorBit, LESSON_COUNT, Lesson, Miss, targets } from '../../modes/tutorial/lessons';
 import { LOOKS } from '../../render/looks';
@@ -8,7 +8,6 @@ import type { World } from '../../sim/world';
 import './office.css';
 
 type Move = 'move' | 'shove' | 'grab' | 'flop';
-type Controls = Record<Move, string>;
 /** What to press on each device, until the player setup says otherwise. */
 const ANY_KEYS: Controls = { move: 'the stick', shove: 'shove', grab: 'grab', flop: 'flop' };
 
@@ -44,6 +43,11 @@ const LESSONS: Record<Lesson, { title: string; say: string; late: string }> = {
     say: 'Everything so far was wax. Now slide over all four of these.',
     late: 'One hard push off the left wall crosses the butter and the suds, and the honey stops you.',
   },
+  [Lesson.Jet]: {
+    title: 'Fire drill',
+    say: 'Tap {grab} to pick up an extinguisher. Press {flop} beside a swivel chair to hop on, then hold {shove} to spray.',
+    late: 'Face the chair when you press {flop}. Press it again to get off.',
+  },
   [Lesson.Lift]: {
     title: 'Home time',
     say: 'Get to the lift and stop inside the ring. Stopping is the game.',
@@ -58,6 +62,8 @@ const MISSES: Record<Miss, string> = {
   [Miss.SlowGrab]: 'Good catch, but you were barely moving. Slide in faster.',
   [Miss.LightThrow]: 'Too light to move you much. Heavier things send you further.',
   [Miss.StoodAtDesk]: 'Too tall. Press {flop} before you get to the desk.',
+  [Miss.SatDown]: 'That is a chair. Press {flop} again to hop off.',
+  [Miss.OnFoot]: 'That works on foot too, but it is better on a chair. Press {flop} beside one.',
   [Miss.TooFast]: 'Too fast. Hold {grab} by the wall to stop.',
 };
 
@@ -89,7 +95,7 @@ class OfficeShow implements ModeShow {
   private readonly card: HTMLElement;
   private shown = '';
 
-  constructor(private readonly context: ShowContext & { controls?: readonly Controls[] }) {
+  constructor(private readonly context: ShowContext) {
     context.view.stage.scene.add(this.marks.object);
     this.card = document.createElement('div');
     this.card.className = 'lesson';
@@ -137,7 +143,7 @@ class OfficeShow implements ModeShow {
 
     const keys = (text: string) =>
       text.replace(/\{(\w+)\}/g, (_, move: Move) => {
-        const all = (people.length ? people : [0]).map((i) => (this.context.controls?.[i] ?? ANY_KEYS)[move]);
+        const all = (people.length ? people : [0]).map((i) => (this.context.controls[i] ?? ANY_KEYS)[move]);
         return [...new Set(all)].map((k) => `<kbd>${k}</kbd>`).join(' ');
       });
 

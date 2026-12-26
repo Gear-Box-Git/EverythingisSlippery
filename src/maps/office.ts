@@ -44,7 +44,8 @@ export const office: GameMap = {
     addBody(w, 'officeChair', 2.5, 1.5, { angle: Math.PI / 2 });
     addBody(w, 'officeChair', 5.1, 1.5, { angle: Math.PI / 2 });
     addBody(w, 'officeChair', 12.0, 1.5, { angle: Math.PI / 2 });
-    addBody(w, 'officeChair', 7.1, 2.6, { angle: 2.4 });
+    addBody(w, 'officeChair', 12.6, 8.0, { angle: 2.4 });
+    addBody(w, 'officeChair', 0.6, 8.0, { angle: 0.4 });
 
     addBody(w, 'filingCabinet', 0.35, 1.0);
     addBody(w, 'filingCabinet', 0.35, 1.7);

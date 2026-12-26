@@ -33,6 +33,7 @@ class Beginner {
   private wait = REACTION * 3;
   private plan: { aim: number; notch: number } | null = null;
   private lesson = -1;
+  private think = 0;
   private readonly bias = bell() * 0.08;
 
   act(w: World, i: number): Input {
@@ -65,6 +66,10 @@ class Beginner {
 
     const goal = this.goal(w, i, b);
     const toward = Math.atan2(goal.y - b.y, goal.x - b.x);
+    if (s.lesson !== Lesson.Jet && w.tick % 40 < 20) {
+      if (p.riding >= 0) return stick(toward, Button.Flop);
+      if (p.carrying >= 0 && s.lesson !== Lesson.Throw) return stick(toward, Button.Grab);
+    }
     if (s.lesson === Lesson.Shuffle) return stick(toward);
 
     if (s.lesson === Lesson.Throw) {
@@ -80,7 +85,7 @@ class Beginner {
     if (s.lesson === Lesson.Grab && p.gripping >= 0 && s.armed[i]) return { ...NO_INPUT, buttons: Button.Grab };
     if (s.lesson === Lesson.Lift) {
       const d = Math.hypot(b.x - LIFT_SPOT.x, b.y - LIFT_SPOT.y);
-      if (d < LIFT_SPOT.r * 1.1 && (speed > 0.3 || p.gripping >= 0) && b.y < 1.3) return stick(-Math.PI / 2, Button.Grab);
+      if (d < LIFT_SPOT.r * 0.95 && (speed > 0.3 || p.gripping >= 0) && b.y < 1.3) return stick(-Math.PI / 2, Button.Grab);
     }
     if (s.lesson === Lesson.Flop && speed > 0.9) {
       const close = targets(w).some((t) => {
@@ -93,11 +98,22 @@ class Beginner {
     }
     const right = speed > 1.2 && (b.vx * Math.cos(toward) + b.vy * Math.sin(toward)) / speed > 0.85;
     if (right) return stick(toward);
-    const best = this.choose(w, i, goal);
+    if (s.lesson === Lesson.Jet) {
+      if (p.riding >= 0 && p.carrying >= 0 && w.bodies[p.carrying].kind === 'extinguisher') return stick(0, Button.Shove);
+      const chair = p.carrying >= 0;
+      if (chair && w.bodies[p.carrying].kind !== 'extinguisher') return stick(toward, w.tick % 40 < 20 ? Button.Grab : 0);
+      const close = gapTo(b, w.bodies.find((t) => t.x === goal.x && t.y === goal.y) ?? b) < 0.4;
+      return stick(toward, close && w.tick % 40 < 20 ? (chair ? Button.Flop : Button.Grab) : 0);
+    }
+    const near = Math.hypot(goal.x - b.x, goal.y - b.y) < 1.6;
+    if (near && s.lesson !== Lesson.Flop && s.lesson !== Lesson.Grab) return stick(toward);
+    const best = near || this.think-- > 0 ? null : this.choose(w, i, goal);
+    if (this.think < 0) this.think = REACTION;
     if (best) return this.push(best.aim, best.notch);
     // Nothing to push from here. Walk to the nearest thing that will do.
     const from = this.nearest(w, b, goal);
-    this.wait = 4;
+    // Already there, with no clear line: push off anyway and see.
+    if (!near && Math.hypot(from.x - b.x, from.y - b.y) < b.r + 0.15) return this.push(Math.atan2(from.y - b.y, from.x - b.x), 2);
     return stick(Math.atan2(from.y - b.y, from.x - b.x));
   }
 
@@ -121,6 +137,8 @@ class Beginner {
         const left = targets(w).filter((_, k) => !(s.floors[i] & (1 << k)));
         return near(left.length ? left : [DROPS[0]]);
       }
+      case Lesson.Jet:
+        return near(targets(w).filter((t) => w.bodies.some((k) => k.x === t.x && k.y === t.y && k.kind === (w.players[i].carrying >= 0 ? 'officeChair' : 'extinguisher'))).concat({ x: 7, y: 5, z: 0 }));
       case Lesson.Lift:
         return LIFT_SPOT;
       default: {
@@ -173,7 +191,7 @@ class Beginner {
 }
 
 const [crowd = 1, games = 5] = process.argv.slice(2).map(Number);
-const LIMIT = 60 * 60 * 6;
+const LIMIT = 60 * 60 * 5;
 const lengths: number[][] = Array.from({ length: LESSON_COUNT }, () => []);
 const totals: number[] = [];
 const misses = new Map<number, number>();
@@ -203,6 +221,14 @@ for (let g = 0; g < games; g++) {
   if (!s.finished) {
     unfinished++;
     const b = w.bodies[w.players[0].body];
+    if (process.env.TRACE)
+      for (let k = 0; k < 160; k++) {
+        const input = people[0].act(w, 0);
+        stepMode(tutorial, w, [input]);
+        const { carrying, riding, gripping, charge } = w.players[0];
+        if (k % 8 === 0) console.log(k, JSON.stringify({ x: b.x.toFixed(2), y: b.y.toFixed(2), vx: b.vx.toFixed(2), vy: b.vy.toFixed(2), input, carrying, riding, gripping, charge, floors: s.floors[0] }));
+      }
+    if (process.env.TRACE) console.log(w.bodies.filter((o) => o.alive && Math.hypot(o.x - b.x, o.y - b.y) < 1.6).map((o) => `${o.kind} ${o.x.toFixed(2)},${o.y.toFixed(2)},${o.z.toFixed(2)} on ${o.support} in ${o.inside}`).join(' | '));
     console.log(`game ${g} stuck in lesson ${was}: player 1 at ${b.x.toFixed(2)}, ${b.y.toFixed(2)}, pose ${w.players[0].pose}`);
   } else totals.push(t / 60);
 }
