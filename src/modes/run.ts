@@ -7,10 +7,22 @@ export function startMode(mode: GameMode, players: number, round: RoundSetup = F
   const w = buildMap(mode.map);
   for (const s of mode.map.spawns.slice(0, players)) addPlayer(w, s.x, s.y, s.facing);
   mode.setup(w, round);
+  w.mode.countIn = round.countIn;
   return w;
 }
 
+/** The only way a round moves on, on this computer and online. */
 export function stepMode(mode: GameMode, w: World, inputs: readonly Input[]): void {
-  stepWorld(w, inputs);
-  mode.step(w, inputs);
+  if (countIn(w) > 0) {
+    w.mode.countIn = countIn(w) - 1;
+    w.tick++;
+    w.events = [];
+    return;
+  }
+  const over = mode.result(w) !== null;
+  stepWorld(w, over ? [] : inputs);
+  if (!over) mode.step(w, inputs);
 }
+
+/** Ticks left of "3, 2, 1". */
+export const countIn = (w: World): number => (w.mode.countIn as number | undefined) ?? 0;
