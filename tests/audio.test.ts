@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CUES } from '../src/audio/cues';
 import { SOUNDS, type SoundId, TRACKS } from '../src/audio/library';
@@ -36,6 +36,32 @@ describe('sound library', () => {
     for (const kind of Object.keys(KINDS) as Kind[]) expect(SOUNDS[HIT[materialOf(kind)]]).toBeDefined();
     expect(hitSound('player', 'plate')).toBe('hit-ceramic');
     expect(hitSound('wall', 'player')).toBe('hit-wall');
+  });
+});
+
+describe('cues', () => {
+  const modes = new URL('../src/modes/', import.meta.url);
+  /** Every cue a mode pushes, with the file it is in. */
+  const pushed = (readdirSync(modes, { recursive: true }) as string[])
+    .filter((f) => f.endsWith('.ts'))
+    .flatMap((file) => {
+      const at = new URL(file.replace(/\\/g, '/'), modes);
+      const code = readFileSync(at, 'utf8');
+      const state = new URL('state.ts', at);
+      // The first quoted names in a call to `cue`, up to the comma after them, or the name in an event.
+      const calls = [...code.matchAll(/\bcue\(\s*w,([^,]*)/g), ...code.matchAll(/type: 'cue', cue: ([^,]*)/g)];
+      // Night Shift adds its own prefix.
+      const prefix = /cue: `([\w-]+)\$/.exec(existsSync(state) ? readFileSync(state, 'utf8') : '')?.[1] ?? '';
+      return calls.flatMap((c) => [...c[1].matchAll(/'([\w-]+)'/g)].map((m) => ({ file, cue: prefix + m[1] })));
+    });
+
+  it('finds the cues of every mode', () => {
+    for (const folder of ['dinnerRush', 'trolleyDerby', 'night-shift', 'rug', 'tutorial'])
+      expect(pushed.some((p) => p.file.startsWith(folder)), folder).toBe(true);
+  });
+
+  it('has a row in src/audio/cues.ts for each one', () => {
+    expect(pushed.filter((p) => !(p.cue in CUES))).toEqual([]);
   });
 });
 

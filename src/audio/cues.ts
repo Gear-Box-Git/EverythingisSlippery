@@ -52,12 +52,13 @@ export const CUES: Readonly<Record<string, Recipe>> = {
   'ns-guard-down': just('guard-down'),
   'ns-stage': (stage) => (stage > 0 ? [{ id: 'event-warning', pitch: stage > 1 ? 1.12 : 1, volume: 0.8 }] : []),
   'ns-lockdown': just('event-warning'),
+  'ns-polisher': just('event-warning'),
   'ns-duck': just('duck-squeak'),
   'ns-returned': () => [{ id: 'duck-squeak' }, { id: 'score-loss', delay: 0.2 }],
   'ns-clang': () => [{ id: 'hit-metal', pitch: 0.7 }, { id: 'hit-can', pitch: 0.8, delay: 0.07 }],
   'ns-sandwich': just('spill-food'),
   'ns-gates': () => [{ id: 'hit-metal', pitch: 0.55 }, { id: 'hurry', delay: 0.2 }],
-  // The grippy sock is heard whenever anyone gets one.
+  // Heard as a grippy sock, like `grippy` below.
   'ns-sock': QUIET,
 
   // Trolley Derby
@@ -68,6 +69,11 @@ export const CUES: Readonly<Record<string, Recipe>> = {
   'td-lap': just('score-gain'),
   'td-crash': () => [{ id: 'hit-trolley' }, { id: 'hit-can', delay: 0.08 }, { id: 'hit-can', pitch: 0.85, delay: 0.19 }],
   'td-restock': just('item-pickup'),
+  cleanup: just('event-warning'),
+  restock: () => [{ id: 'event-warning' }, { id: 'hit-can', delay: 0.5 }, { id: 'hit-can', pitch: 0.85, delay: 0.64 }],
+  freezers: () => [{ id: 'event-warning' }, { id: 'furniture-drift', delay: 0.4 }],
+  // The grippy sock is heard whenever anyone gets one.
+  grippy: QUIET,
 
   // Last One on the Rug
   'rug-ride-start': () => [{ id: 'rug-lurch' }, { id: 'countdown-go', volume: 0.5 }],
