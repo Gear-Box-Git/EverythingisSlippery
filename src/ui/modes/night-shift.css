@@ -1,16 +1,16 @@
 .ns-left,
 .ns-right {
   position: absolute;
-  top: 0;
+  top: clamp(10px, 2vw, 24px);
   display: grid;
   gap: 8px;
   width: clamp(170px, 21vw, 300px);
 }
 .ns-left {
-  left: 0;
+  left: clamp(10px, 2vw, 24px);
 }
 .ns-right {
-  right: 0;
+  right: clamp(10px, 2vw, 24px);
 }
 .ns-card .big + span {
   margin-left: 6px;
