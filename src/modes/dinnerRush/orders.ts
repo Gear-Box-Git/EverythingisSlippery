@@ -27,7 +27,7 @@ export function runOrders(w: World): void {
 
   if (m.nextOrder > 0) m.nextOrder--;
   const most = Math.min(m.table.length, w.players.length + RUSH.openOrders + (isLast(w) ? 1 : 0));
-  if (m.nextOrder > 0 || open >= most) return;
+  if (m.nextOrder > 0 || open >= most || m.left < RUSH.noNewOrders) return;
   const free = m.table.map((_, t) => t).filter((t) => !m.want[t] && t !== m.lastTable);
   if (!free.length) return;
   const t = free[randomInt(w, free.length)];
@@ -114,8 +114,10 @@ export function tidyFood(w: World): void {
       if (b.support === FLOOR) {
         m.food[b.id] = Food.Litter;
         m.timer[b.id] = RUSH.litter;
-        w.floor.splat(b.x, b.y, RUSH.smear, Surface.Butter, b.id);
-        w.events.push({ type: 'spill', x: b.x, y: b.y, surface: Surface.Butter, radius: RUSH.smear });
+        if (b.kind === 'burger') {
+          w.floor.splat(b.x, b.y, RUSH.smear, Surface.Butter, b.id);
+          w.events.push({ type: 'spill', x: b.x, y: b.y, surface: Surface.Butter, radius: RUSH.smear });
+        }
         cue(w, 'smash', m.owner[b.id], b.x, b.y);
       }
     }

@@ -12,7 +12,9 @@ export const RUSH = {
   /** Time left when the runaway floor polisher bursts in, 1:15 into the round. */
   polisher: seconds(15),
 
-  /** Holding on at the hatch puts the first dish on the tray this fast, and each one after it this fast. */
+  /** How far from the back wall you can still take a dish, edge to wall. */
+  hatchReach: 0.7,
+  /** Holding grab at the hatch puts the first dish on the tray this fast, and each one after it this fast. */
   firstDish: 9,
   nextDish: 20,
   mostDishes: 9,
@@ -21,11 +23,13 @@ export const RUSH = {
   serveReach: 0.55,
   serveEvery: 7,
   /** The nth dish of one trip earns n points, up to this. */
-  mostPoints: 5,
+  mostPoints: 3,
 
   /** Orders open at once: this many, plus one per player. */
   openOrders: 1,
   firstOrders: seconds(1),
+  /** Nobody could carry an order that comes in later than this. */
+  noNewOrders: seconds(7),
   orderGap: seconds(1.6),
   orderTime: seconds(30),
   orderTimePerDish: seconds(3),
@@ -36,6 +40,7 @@ export const RUSH = {
   litter: seconds(9),
   waiting: seconds(12),
   served: seconds(3),
+  /** Dropped burgers leave a butter smear this big. Socks spread it from there. */
   smear: 0.22,
 } as const;
 

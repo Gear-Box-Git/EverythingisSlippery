@@ -1,7 +1,7 @@
 /**
  * Plays the office tutorial with beginners who aim badly, react slowly and only
  * do what the card on screen says. Prints how long each lesson takes. Run it with
- * `npx tsx tools/playtest-office.ts <players> <games>`.
+ * `npx tsx tools/playtest-office.ts <players> <games> <first game>`.
  */
 import { startMode, stepMode } from '../src/modes/run';
 import { tutorial, tutorialState } from '../src/modes/tutorial';
@@ -34,6 +34,8 @@ class Beginner {
   private plan: { aim: number; notch: number } | null = null;
   private lesson = -1;
   private think = 0;
+  private here = { x: 0, y: 0, ticks: 0 };
+  private wriggle = 0;
   private readonly bias = bell() * 0.08;
 
   act(w: World, i: number): Input {
@@ -46,6 +48,14 @@ class Beginner {
       // Time to read the card.
       this.wait = 90 + random() * 90;
     }
+    // Getting nowhere for four seconds: try any other direction, as people do.
+    if (Math.hypot(b.x - this.here.x, b.y - this.here.y) > 0.3) this.here = { x: b.x, y: b.y, ticks: 0 };
+    else if (++this.here.ticks > 240) {
+      this.here.ticks = 60;
+      this.wriggle = random() * Math.PI * 2;
+      this.plan = null;
+      if (p.pose === Pose.Up && !s.done[i] && s.lesson !== Lesson.Jet) return p.charge >= 0 || p.buttons & Button.Shove ? NO_INPUT : this.push(this.wriggle, 2);
+    }
     if (this.wait > 0) {
       this.wait--;
       return NO_INPUT;
@@ -54,7 +64,7 @@ class Beginner {
     if (p.pose !== Pose.Up) {
       this.plan = null;
       // Stuck under a desk: wriggle.
-      return stick(b.y > 3.3 ? Math.PI / 2 : -Math.PI / 2);
+      return stick(this.wriggle || (b.y > 3.3 ? Math.PI / 2 : -Math.PI / 2));
     }
     if (s.done[i] || s.passed >= 0) return NO_INPUT;
     if (this.plan) {
@@ -103,6 +113,7 @@ class Beginner {
       const chair = p.carrying >= 0;
       if (chair && w.bodies[p.carrying].kind !== 'extinguisher') return stick(toward, w.tick % 40 < 20 ? Button.Grab : 0);
       const close = gapTo(b, w.bodies.find((t) => t.x === goal.x && t.y === goal.y) ?? b) < 0.4;
+      if (this.here.ticks > 60 && this.here.ticks < 180 && this.wriggle) return stick(this.wriggle);
       return stick(toward, close && w.tick % 40 < 20 ? (chair ? Button.Flop : Button.Grab) : 0);
     }
     const near = Math.hypot(goal.x - b.x, goal.y - b.y) < 1.6;
@@ -138,7 +149,11 @@ class Beginner {
         return near(left.length ? left : [DROPS[0]]);
       }
       case Lesson.Jet:
-        return near(targets(w).filter((t) => w.bodies.some((k) => k.x === t.x && k.y === t.y && k.kind === (w.players[i].carrying >= 0 ? 'officeChair' : 'extinguisher'))).concat({ x: 7, y: 5, z: 0 }));
+{
+          const want = w.players[i].carrying >= 0 ? 'officeChair' : 'extinguisher';
+          const list = targets(w).filter((t) => w.bodies.some((k) => k.x === t.x && k.y === t.y && k.kind === want));
+          return list.length ? near(list) : { x: 7, y: 5 };
+      }
       case Lesson.Lift:
         return LIFT_SPOT;
       default: {
@@ -190,13 +205,13 @@ class Beginner {
   }
 }
 
-const [crowd = 1, games = 5] = process.argv.slice(2).map(Number);
-const LIMIT = 60 * 60 * 5;
+const [crowd = 1, games = 5, first = 0] = process.argv.slice(2).map(Number);
+const LIMIT = 60 * 60 * 4;
 const lengths: number[][] = Array.from({ length: LESSON_COUNT }, () => []);
 const totals: number[] = [];
 const misses = new Map<number, number>();
 let unfinished = 0;
-for (let g = 0; g < games; g++) {
+for (let g = first; g < first + games; g++) {
   seed = 77 + g * 1013;
   const w = startMode(tutorial, crowd);
   const people = w.players.map(() => new Beginner());

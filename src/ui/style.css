@@ -249,7 +249,6 @@ kbd {
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   gap: 12px;
-  align-items: end;
 }
 .mode {
   display: grid;
@@ -348,7 +347,7 @@ kbd {
 .player small {
   grid-column: 1 / -1;
 }
-.with-sheet .hud {
+.with-sheet .hud, .with-sheet .mode-layer {
   visibility: hidden;
 }
 .name {
@@ -655,7 +654,7 @@ input[type='text'] {
   }
 }
 @media (max-height: 620px) {
-  .pitch, .about {
+  .pitch, .about, .slot dl, .hint {
     display: none;
   }
   .menu {
@@ -667,4 +666,21 @@ input[type='text'] {
   .logo span, .intro, .results {
     animation: none;
   }
+}
+
+/* --- Online --- */
+.online-card label {
+  display: grid;
+  gap: 4px;
+}
+.code-input {
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+}
+.error {
+  color: #b80f43;
+  font-weight: 800;
+}
+.error:empty {
+  display: none;
 }

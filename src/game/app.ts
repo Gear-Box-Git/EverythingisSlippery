@@ -1,8 +1,8 @@
-import { Presses, devices, isPad, startPressed } from '../input/devices';
+import { type Device, KEYBOARDS, Presses, devices, isPad, startPressed } from '../input/devices';
 import { pick } from '../ui/dom';
 import { focusFirst, moveFocus } from '../ui/nav';
 import type { Panel, Screen } from '../ui/screen';
-import type { Audio } from './audio';
+import type * as Audio from '../audio';
 
 /** Shows one screen at a time, with panels on top, and sends presses to whichever is in front. */
 export class App {
@@ -15,8 +15,10 @@ export class App {
   private last = performance.now();
   /** Set while a player types or picks a key, so that nothing moves. */
   busy = false;
+  /** What was pressed last, to know who is asking. */
+  device: Device = KEYBOARDS[0];
 
-  constructor(readonly audio: Audio) {
+  constructor(readonly audio: typeof Audio) {
     addEventListener('keydown', (e) => {
       if (e.repeat || this.busy) return;
       if (e.code === 'Escape') this.back();
@@ -26,7 +28,7 @@ export class App {
     // One place for the click sound of every button.
     this.ui.addEventListener('click', (e) => {
       const b = (e.target as Element).closest<HTMLElement>('button');
-      if (b) this.audio.ui(b.dataset.sound === 'back' ? 'back' : 'choose');
+      if (b) this.audio.ui((b.dataset.sound as Audio.UiSound | undefined) ?? 'choose');
     });
   }
 
@@ -94,10 +96,11 @@ export class App {
     if (this.busy) return;
     for (const d of devices())
       for (const p of this.presses.read(d, now)) {
+        this.device = d;
         if (!this.panelOpen && this.screen?.press?.(d, p)) continue;
         if (!this.inMenu) continue;
         if (p === 'left' || p === 'right' || p === 'up' || p === 'down') {
-          if (moveFocus(this.front, p)) this.audio.ui('move');
+          if (moveFocus(this.front, p) && !(document.activeElement instanceof HTMLInputElement)) this.audio.ui('move');
         } else if (isPad(d) && p === 'shove') (document.activeElement as HTMLElement | null)?.click();
         else if (isPad(d) && p === 'grab') this.back();
       }

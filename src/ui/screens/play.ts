@@ -5,6 +5,7 @@ import type { RoundRunner, Session } from '../../game/session';
 import { change, settings } from '../../game/settings';
 import { type Device, KEYBOARDS, type Press, isPad, isThere, spaceDown } from '../../input/devices';
 import type { RoundSetup } from '../../modes/mode';
+import type { MusicName } from '../../audio';
 import { countIn, startMode } from '../../modes/run';
 import { LOOKS } from '../../render/looks';
 import { GameView } from '../../render/view';
@@ -77,6 +78,9 @@ export class Play implements Screen {
 
   constructor(private readonly o: PlayOptions) {
     this.board = new Scoreboard(o.session.seats.length);
+    this.board.rounds.push(...o.session.earlier);
+    this.round = this.board.rounds.length;
+    this.step = this.round * 2;
     pick(this.el, '.pause').onclick = () => this.pause();
     o.session.onEnd = (reason) => this.ended(reason);
     document.addEventListener('visibilitychange', this.onHide);
@@ -116,7 +120,7 @@ export class Play implements Screen {
         looks: this.looks,
         controls: this.o.devices.map((d) => d?.keys ?? KEYBOARDS[0].keys),
       }) ?? null;
-    app.audio.music(id === 'practice' ? 'menu' : id);
+    app.audio.music(id as MusicName);
     if (lesson) this.begin();
     else this.intro();
   }
@@ -241,6 +245,8 @@ export class Play implements Screen {
       this.say('Go!');
       app.audio.ui('go');
     } else if (second > 0 && second <= 10) app.audio.ui('hurry');
+    // These two bring in the busier music by themselves.
+    if (second === 20 && !['night-shift', 'dinner-rush'].includes(this.entry.mode.id)) app.audio.lift(true);
   }
 
   private say(text: string): void {
@@ -319,6 +325,7 @@ export class Play implements Screen {
     const result = mode.result(w);
     if (!result) return;
     this.phase = 'results';
+    this.shout.textContent = '';
     if (mode.kind === 'lesson') {
       setHtml(
         this.sheet,
@@ -334,9 +341,12 @@ export class Play implements Screen {
     }
     const before = this.board.totals;
     const played = this.board.add(mode, result);
+    this.o.session.record(played);
     const status = w.players.map((_, i) => mode.status(w, i));
     this.sheetFor(played, before, status);
     app.audio.music('results');
+    if (mode.kind === 'team' ? result.won : new Set(result.scores).size > 1) app.audio.ui('round');
+    else app.audio.ui('draw');
   }
 
   private sheetFor(played: Played, before: number[], status: string[]): void {
@@ -349,7 +359,7 @@ export class Play implements Screen {
     setHtml(
       this.sheet,
       `<div class="card results">
-        <small>${esc(this.entry.mode.name)}</small>
+        <small class="about-rows">${esc(this.entry.mode.name)}</small>
         <h2 class="big huge">${esc(result.headline)}</h2>
         ${stars >= 0 ? `<p class="stars" aria-label="${stars} of 3 stars">${[0, 1, 2].map((i) => `<span class="${i < stars ? 'on' : ''}">★</span>`).join('')}</p>` : ''}
         <ol class="rows">${order
@@ -390,7 +400,9 @@ export class Play implements Screen {
     if (session.plan.rounds.length > 1)
       this.later(1400 + most * 170, () => {
         const place = this.board.places;
+        pick(this.sheet, '.about-rows').textContent = `${this.entry.mode.name} · ${last ? 'The whole match' : `The match after ${this.round + 1} of ${session.plan.rounds.length} rounds`}`;
         const all = [...rows.children] as HTMLElement[];
+        const slots = all.map((e) => e.offsetTop);
         const from = new Map(all.map((e) => [e, e.offsetTop]));
         const who = (e: HTMLElement) => Number(e.dataset.player);
         all.sort((a, b) => place[who(a)] - place[who(b)]);
@@ -399,6 +411,7 @@ export class Play implements Screen {
           pick(e, '.place').textContent = ordinal(place[who(e)]);
           pick(e, '.gain').textContent = '';
         }
+        if (all.some((e, i) => from.get(e) !== slots[i])) app.audio.ui('up');
         for (const e of all) e.animate([{ transform: `translateY(${from.get(e)! - e.offsetTop}px)` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.3,1.3,.5,1)' });
       });
   }
@@ -432,6 +445,7 @@ export class Play implements Screen {
     if (this.paused || this.gone) return;
     const { app, session, devices } = this.o;
     this.paused = true;
+    app.audio.ui('pause');
     this.runner?.pause(true);
     if (!session.online) app.audio.pause(true);
     const lost = devices.find((d) => d && !isThere(d));
@@ -445,6 +459,7 @@ export class Play implements Screen {
           this.paused = false;
           this.runner?.pause(false);
           app.audio.pause(false);
+          app.audio.ui('resume');
           if (this.menu) focusFirst(this.sheet);
         },
       }),

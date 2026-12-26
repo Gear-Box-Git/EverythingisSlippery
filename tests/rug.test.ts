@@ -6,6 +6,7 @@ import { rugCues } from '../src/modes/rug/cues';
 import { Phase, stateOf } from '../src/modes/rug/state';
 import { EVENTS, POINTS, RUG } from '../src/modes/rug/tuning';
 import { startMode, stepMode } from '../src/modes/run';
+import { closestPoint } from '../src/sim/collide';
 import { LINE_STRIDE, forecast } from '../src/sim/predict';
 import { Surface } from '../src/sim/tuning';
 import { type Input, NO_INPUT, type World, cloneWorld, hashWorld } from '../src/sim/world';
@@ -47,7 +48,7 @@ describe('a ride', () => {
     expect(stateOf(w).since).toBe(0);
     expect(stateOf(w).clock).toBeGreaterThan(8 * 60);
     expect(stateOf(w).clock).toBeLessThan(16 * 60);
-    expect(rugCues(w).some((c) => c.name === 'rideShared')).toBe(true);
+    expect(rugCues(w).some((c) => c.name === 'rug-ride-shared')).toBe(true);
   });
 
   it('is won by whoever is left alone on the rug', () => {
@@ -57,7 +58,7 @@ describe('a ride', () => {
     away(w, 2);
     untilRideEnds(w);
     expect(stateOf(w).score).toEqual([POINTS.alone, 0, 0]);
-    expect(rugCues(w)).toContainEqual(expect.objectContaining({ name: 'rideWon', player: 0 }));
+    expect(rugCues(w)).toContainEqual(expect.objectContaining({ name: 'rug-ride-won', player: 0 }));
   });
 
   it('gives nobody anything when the rug arrives empty', () => {
@@ -154,11 +155,19 @@ describe('a round', () => {
     const seen: Record<string, number> = {};
     while (!mode.result(w)) {
       stepMode(mode, w, []);
-      for (const c of rugCues(w)) seen[c.name] ??= stateOf(w).clock;
+      for (const c of rugCues(w)) seen[c.name + (c.name === 'rug-lift' ? c.value : '')] ??= stateOf(w).clock;
+      if (stateOf(w).clock === EVENTS.roomService + 90) expect([...w.floor.cells]).toContain(Surface.Butter);
       if (stateOf(w).clock === EVENTS.bubbles + 5) expect([...w.floor.cells]).toContain(Surface.Suds);
       if (stateOf(w).clock === EVENTS.polisher + 60) expect(w.bodies.some((b) => b.kind === 'polisher' && b.alive)).toBe(true);
+      // Nothing stops it, so its way has to be clear of everything fixed.
+      const polisher = w.bodies.find((b) => b.kind === 'polisher' && b.alive);
+      for (const b of w.bodies) {
+        if (!polisher || !['fountain', 'column', 'receptionDesk'].includes(b.kind)) continue;
+        const q = closestPoint(b, polisher.x, polisher.y);
+        expect(q.inside ? 0 : Math.hypot(q.x - polisher.x, q.y - polisher.y)).toBeGreaterThan(polisher.r);
+      }
     }
-    expect(seen).toMatchObject({ lift: EVENTS.roomService, foam: EVENTS.bubbles, polisher: EVENTS.polisher });
+    expect(seen).toMatchObject({ 'rug-lift1': EVENTS.roomService, 'rug-lift2': EVENTS.luggage, 'rug-foam': EVENTS.bubbles, polisher: EVENTS.polisher });
   });
 
   it('gives the grippy sock to whoever is well behind, alone in last place', () => {

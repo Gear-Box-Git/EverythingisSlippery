@@ -5,6 +5,8 @@ import { canvasTexture, gloss, mesh } from './materials';
 const YELLOW = 0xffd21f;
 const PINK = 0xff2f6d;
 const INK = '#17121f';
+/** Marks are drawn on their own layer, which the mirror in the floor doesn't see. Mirrored words are hard to ignore. */
+const LAYER = 1;
 /** How long the arrows after a throw stay, in seconds. */
 const THROW_SECONDS = 3;
 
@@ -135,20 +137,22 @@ export class TutorialMarks {
   private readonly arrowShape = floorArrow();
   private readonly throwArrows = new THREE.Group();
   private readonly ink: THREE.MeshBasicMaterial[];
-  private readonly you = label('You go this way', true);
+  /** Made at the first throw, when the font is sure to be there. */
+  private you: THREE.Sprite | null = null;
   private readonly things = new Map<string, THREE.Sprite>();
   private time = 0;
   private left = 0;
 
-  constructor() {
+  constructor(camera: THREE.Camera) {
+    camera.layers.enable(LAYER);
     this.ink = [0xffffff, PINK].map((color) => new THREE.MeshBasicMaterial({ color, transparent: true, toneMapped: false }));
     const [it, me] = this.ink.map((m) => new THREE.Mesh(this.arrowShape, m));
     it.position.set(0.9, 0.05, 0);
     me.position.set(-0.9, 0.05, 0);
     me.rotation.y = Math.PI;
     this.throwArrows.add(it, me);
-    this.throwArrows.visible = this.you.visible = false;
-    this.object.add(this.throwArrows, this.you);
+    this.throwArrows.visible = false;
+    this.object.add(this.throwArrows);
   }
 
   /** Shows which way each of them goes. `ax`, `ay` is the way the thing was thrown. */
@@ -163,6 +167,7 @@ export class TutorialMarks {
       this.object.add(its);
     }
     for (const s of this.things.values()) s.visible = s === its;
+    if (!this.you) this.object.add((this.you = label('You go this way', true)));
     this.you.visible = true;
     const place = (s: THREE.Sprite, d: number) => {
       const half = s.scale.x / 2;
@@ -175,6 +180,15 @@ export class TutorialMarks {
     place(this.you, -2.1);
   }
 
+  private labels(): THREE.Sprite[] {
+    return [...(this.you ? [this.you] : []), ...this.things.values()];
+  }
+
+  /** Drops the arrows early, when the lesson moves on. */
+  clearThrow(): void {
+    this.left = 0;
+  }
+
   update(targets: readonly Target[], dt: number): void {
     this.time += dt;
     while (this.marks.length < targets.length) {
@@ -184,11 +198,13 @@ export class TutorialMarks {
     }
     this.marks.forEach((m, k) => m.update(targets[k], this.time, k));
 
+    this.object.traverse((o) => o.layers.set(LAYER));
+
     this.left = Math.max(0, this.left - dt);
     const seen = Math.min(1, this.left / 0.4);
     this.throwArrows.visible = seen > 0;
     for (const m of this.ink) m.opacity = seen;
-    for (const s of [this.you, ...this.things.values()]) {
+    for (const s of this.labels()) {
       s.material.opacity = seen;
       if (!seen) s.visible = false;
     }
@@ -200,6 +216,6 @@ export class TutorialMarks {
     this.pointerShape.dispose();
     this.arrowShape.dispose();
     for (const m of this.ink) m.dispose();
-    for (const s of [this.you, ...this.things.values()]) freeLabel(s);
+    for (const s of this.labels()) freeLabel(s);
   }
 }

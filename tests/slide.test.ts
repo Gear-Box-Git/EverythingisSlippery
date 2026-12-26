@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { restaurant } from '../src/maps/restaurant';
 import { buildMap } from '../src/maps/map';
 import { stepWorld } from '../src/sim/step';
-import { FRICTION, SLIDE_METRES, Surface } from '../src/sim/tuning';
+import { BUTTER, FRICTION, SLIDE_METRES, Surface } from '../src/sim/tuning';
 import { NO_INPUT, addBody, addPlayer } from '../src/sim/world';
 import { Flop, Grab, LEFT, RIGHT, Shove, openFloor, press, run, settle, shove, speed } from './helpers';
 
@@ -35,6 +35,16 @@ describe('floors', () => {
     run(w, 60);
     expect(Math.abs(b.vx - rug.vx)).toBeLessThan(0.05);
     expect(rug.vx).toBeGreaterThan(1.5);
+  });
+
+  it('a butter trail runs dry, instead of topping itself up', () => {
+    const { w, p, b } = openFloor();
+    w.floor.paint(82, 10, 0.6, Surface.Butter);
+    b.vx = 4;
+    settle(w);
+    expect(p.butter).toBe(0);
+    expect(w.floor.at(82.6 + BUTTER.trailMetres - 0.5, 10)).toBe(Surface.Butter);
+    expect(w.floor.at(82.6 + BUTTER.trailMetres + 1, 10)).toBe(Surface.Wax);
   });
 
   it('butter sticks to socks and leaves a trail that stays', () => {

@@ -1,0 +1,77 @@
+.ns-left,
+.ns-right {
+  position: absolute;
+  top: clamp(10px, 2vw, 24px);
+  display: grid;
+  gap: 8px;
+  width: clamp(170px, 21vw, 300px);
+}
+.ns-left {
+  left: clamp(10px, 2vw, 24px);
+}
+.ns-right {
+  right: clamp(10px, 2vw, 24px);
+}
+.ns-card .big + span {
+  margin-left: 6px;
+}
+.ns-bar {
+  height: 14px;
+  margin: 6px 0 4px;
+  border: 3px solid var(--ink);
+  border-radius: 99px;
+  background: #ddd8de;
+  overflow: hidden;
+}
+.ns-bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: #2fb5aa;
+}
+.ns-right .ns-bar i {
+  background: #ff2f6d;
+}
+.ns-loot {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  justify-self: start;
+}
+.ns-stars {
+  color: #8a6400;
+  letter-spacing: 1px;
+}
+.ns-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 110px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(92vw, 620px);
+  font: 800 clamp(15px, 1.6vw, 21px) / 1.2 Figtree, system-ui, sans-serif;
+}
+.ns-hint kbd {
+  flex: none;
+  padding: 5px 11px;
+  border-radius: 99px;
+  background: var(--ink);
+  color: #fff;
+  font: inherit;
+  font-size: 0.85em;
+}
+.ns-hint.ns-news {
+  background: #fff;
+}
+.ns-siren {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 45%, #ff2f6d99);
+}
+.ns-hint[hidden] {
+  display: none;
+}
