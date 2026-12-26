@@ -240,14 +240,19 @@ function applyFriction(w: World, driving: Set<number>): void {
 
 function solve(w: World): void {
   const contacts: Contact[] = [];
-  const bodies = w.bodies;
-  for (let i = 0; i < bodies.length; i++) {
-    const a = bodies[i];
-    if (!isLoose(a)) continue;
-    for (let k = i + 1; k < bodies.length; k++) {
-      const b = bodies[k];
-      if (!isLoose(b) || (a.mass === 0 && b.mass === 0)) continue;
-      if (!isMoving(a) && !isMoving(b)) continue;
+  const all = w.bodies.filter(isLoose);
+  // Two still things can't bump, and most of a room is still. The order of pairs
+  // must stay by id, because it decides the result.
+  const moving = all.filter(isMoving);
+  let nextMoving = 0;
+  for (let i = 0; i < all.length; i++) {
+    const a = all[i];
+    if (moving[nextMoving] === a) nextMoving++;
+    const still = moving[nextMoving - 1] !== a;
+    const others = still ? moving : all;
+    for (let k = still ? nextMoving : i + 1; k < others.length; k++) {
+      const b = others[k];
+      if (a.mass === 0 && b.mass === 0) continue;
       if (a.ignore === b.id || b.ignore === a.id || a.support === b.id || b.support === a.id) continue;
       if (a.kind === 'player' && b.kind === 'player' && slidesThroughLegs(w, a, b)) continue;
       findContacts(a, b, contacts);
