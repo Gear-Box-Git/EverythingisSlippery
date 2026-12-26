@@ -5,6 +5,7 @@ import type { RoundRunner, Session } from '../../game/session';
 import { change, settings } from '../../game/settings';
 import { type Device, KEYBOARDS, type Press, isPad, isThere, spaceDown } from '../../input/devices';
 import type { RoundSetup } from '../../modes/mode';
+import type { MusicName } from '../../audio';
 import { countIn, startMode } from '../../modes/run';
 import { LOOKS } from '../../render/looks';
 import { GameView } from '../../render/view';
@@ -119,7 +120,7 @@ export class Play implements Screen {
         looks: this.looks,
         controls: this.o.devices.map((d) => d?.keys ?? KEYBOARDS[0].keys),
       }) ?? null;
-    app.audio.music(id === 'practice' ? 'menu' : id);
+    app.audio.music(id as MusicName);
     if (lesson) this.begin();
     else this.intro();
   }
@@ -244,6 +245,8 @@ export class Play implements Screen {
       this.say('Go!');
       app.audio.ui('go');
     } else if (second > 0 && second <= 10) app.audio.ui('hurry');
+    // These two bring in the busier music by themselves.
+    if (second === 20 && !['night-shift', 'dinner-rush'].includes(this.entry.mode.id)) app.audio.lift(true);
   }
 
   private say(text: string): void {
@@ -342,6 +345,8 @@ export class Play implements Screen {
     const status = w.players.map((_, i) => mode.status(w, i));
     this.sheetFor(played, before, status);
     app.audio.music('results');
+    if (mode.kind === 'team' ? result.won : new Set(result.scores).size > 1) app.audio.ui('round');
+    else app.audio.ui('draw');
   }
 
   private sheetFor(played: Played, before: number[], status: string[]): void {
@@ -396,6 +401,7 @@ export class Play implements Screen {
       this.later(1400 + most * 170, () => {
         const place = this.board.places;
         const all = [...rows.children] as HTMLElement[];
+        const slots = all.map((e) => e.offsetTop);
         const from = new Map(all.map((e) => [e, e.offsetTop]));
         const who = (e: HTMLElement) => Number(e.dataset.player);
         all.sort((a, b) => place[who(a)] - place[who(b)]);
@@ -404,6 +410,7 @@ export class Play implements Screen {
           pick(e, '.place').textContent = ordinal(place[who(e)]);
           pick(e, '.gain').textContent = '';
         }
+        if (all.some((e, i) => from.get(e) !== slots[i])) app.audio.ui('up');
         for (const e of all) e.animate([{ transform: `translateY(${from.get(e)! - e.offsetTop}px)` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.3,1.3,.5,1)' });
       });
   }
@@ -437,6 +444,7 @@ export class Play implements Screen {
     if (this.paused || this.gone) return;
     const { app, session, devices } = this.o;
     this.paused = true;
+    app.audio.ui('pause');
     this.runner?.pause(true);
     if (!session.online) app.audio.pause(true);
     const lost = devices.find((d) => d && !isThere(d));
@@ -450,6 +458,7 @@ export class Play implements Screen {
           this.paused = false;
           this.runner?.pause(false);
           app.audio.pause(false);
+          app.audio.ui('resume');
           if (this.menu) focusFirst(this.sheet);
         },
       }),
