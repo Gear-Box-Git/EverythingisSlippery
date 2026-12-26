@@ -27,6 +27,8 @@ export interface Party {
   leave(d: Device): void;
   setLook(d: Device, look: number): void;
   setReady(d: Device, ready: boolean): void;
+  /** Something to say about the room, such as a match that is already going on, or ''. */
+  readonly notice: string;
   /** Nobody is ready any more, for a change of plan. */
   unready(): void;
   setGame(choice: string, rounds: number): void;
@@ -54,6 +56,7 @@ export const freeLook = (seats: readonly { look: number }[], from = 0, step = 1)
 export class LocalParty implements Party {
   readonly code = null;
   readonly host = true;
+  readonly notice = '';
   readonly seats: PartySeat[] = [];
   game: Party['game'] = null;
   onChange: Party['onChange'] = null;

@@ -10,7 +10,8 @@ import type { GameView } from '../view';
 
 const WATER = 0x3aa8ff;
 const FOAM = 0xffffff;
-const TROUSERS = 0xffffff;
+/** The bellhop's uniform. */
+const TROUSERS = 0xd0182f;
 
 /** Everything Last One on the Rug adds to the lobby: the big rug with its folds, splashes, and whoever is in the fountain. */
 export class RugScenery {
@@ -201,7 +202,7 @@ class Swimmer {
       arm.position.set(side * 0.36, -0.05, 0.05);
       arm.add(
         mesh(new THREE.CapsuleGeometry(0.07, 0.24, 6, 12), skin, 0, 0.14, 0),
-        mesh(new THREE.SphereGeometry(0.105, 18, 14), gloss(look.skin, 0.3, 0.7), 0, 0.33, 0),
+        mesh(new THREE.SphereGeometry(0.105, 18, 14), gloss(0xffffff, 0.3, 0.7), 0, 0.33, 0),
       );
       this.arms.push(arm);
       this.object.add(leg, arm);

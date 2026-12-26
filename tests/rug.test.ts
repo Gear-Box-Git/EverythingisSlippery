@@ -155,6 +155,7 @@ describe('a round', () => {
     while (!mode.result(w)) {
       stepMode(mode, w, []);
       for (const c of rugCues(w)) seen[c.name + (c.name === 'rug-lift' ? c.value : '')] ??= stateOf(w).clock;
+      if (stateOf(w).clock === EVENTS.roomService + 90) expect([...w.floor.cells]).toContain(Surface.Butter);
       if (stateOf(w).clock === EVENTS.bubbles + 5) expect([...w.floor.cells]).toContain(Surface.Suds);
       if (stateOf(w).clock === EVENTS.polisher + 60) expect(w.bodies.some((b) => b.kind === 'polisher' && b.alive)).toBe(true);
     }

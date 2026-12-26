@@ -12,6 +12,8 @@ export interface Settings {
   /** Names over heads, for telling people apart without colour. */
   names: boolean;
   rumble: boolean;
+  /** What friends see when playing online. */
+  name: string;
   keys: Record<string, Bindings>;
   /** Modes whose rules have been read, so they show in full only once. */
   seen: string[];
@@ -28,6 +30,7 @@ const STANDARD: Settings = {
   line: true,
   names: false,
   rumble: true,
+  name: '',
   keys: {},
   seen: [],
   lastMode: 'mix',
