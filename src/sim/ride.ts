@@ -215,13 +215,13 @@ export function followRide(w: World): void {
     const n = count.get(v.id) ?? 0;
     count.set(v.id, n + 1);
     // Four corners of the basket, then a second layer.
-    const x = (n % 4 < 2 ? 0.3 : -0.3) * v.hx * 2 * 0.95;
-    const y = (n % 2 ? 0.22 : -0.22) * v.hy * 2;
+    const x = (n % 4 < 2 ? 0.21 : -0.21) * v.hx * 2;
+    const y = (n % 2 ? 0.17 : -0.17) * v.hy * 2;
     const c = cos(v.angle);
     const s = sin(v.angle);
     b.x = v.x + x * c - y * s;
     b.y = v.y + x * s + y * c;
-    b.z = v.z + v.h * 0.45 + (n >= 4 ? 0.22 : 0);
+    b.z = v.z + v.h * 0.43 + (n >= 4 ? 0.22 : 0);
     b.angle = v.angle + n * 1.3;
     b.spin = 0;
   }
