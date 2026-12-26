@@ -359,7 +359,7 @@ export class Play implements Screen {
     setHtml(
       this.sheet,
       `<div class="card results">
-        <small>${esc(this.entry.mode.name)}</small>
+        <small class="about-rows">${esc(this.entry.mode.name)}</small>
         <h2 class="big huge">${esc(result.headline)}</h2>
         ${stars >= 0 ? `<p class="stars" aria-label="${stars} of 3 stars">${[0, 1, 2].map((i) => `<span class="${i < stars ? 'on' : ''}">★</span>`).join('')}</p>` : ''}
         <ol class="rows">${order
@@ -400,6 +400,7 @@ export class Play implements Screen {
     if (session.plan.rounds.length > 1)
       this.later(1400 + most * 170, () => {
         const place = this.board.places;
+        pick(this.sheet, '.about-rows').textContent = `${this.entry.mode.name} · ${last ? 'The whole match' : `The match after ${this.round + 1} of ${session.plan.rounds.length} rounds`}`;
         const all = [...rows.children] as HTMLElement[];
         const slots = all.map((e) => e.offsetTop);
         const from = new Map(all.map((e) => [e, e.offsetTop]));

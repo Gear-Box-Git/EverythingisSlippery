@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Mood } from '../looks';
 import { MOODS } from './face';
-import { CENTRE } from './shape';
+import { CENTRE, SEAT_LIFT } from './shape';
 
 const V = THREE.Vector3;
 const { clamp, lerp } = THREE.MathUtils;
@@ -33,10 +33,17 @@ export class Stance {
   lift = 0;
   /** Longer (above 0) or squashed (below 0). */
   stretch = 0;
+  /** Moves the whole body off its spot, and flattens it front to back (1 is round). */
+  readonly shift = new V();
+  flat = 1;
+  /** Height of the lowest place for hands and feet. Below 0 on a seat. */
+  floor = 0;
   headYaw = 0;
   headPitch = 0;
   readonly hands = [new V(), new V()];
   handSize = 1;
+  /** A hand that holds something stays exactly there, whatever the other one does. */
+  readonly firm = [false, false];
   stiff = 190;
   damp = 13;
   /** How long the arms may get. */
@@ -60,6 +67,10 @@ export class Stance {
   reset(rest: Mood): void {
     this.lean.set(0, 0, 0);
     this.pitch = this.roll = this.yaw = this.lift = this.stretch = this.headYaw = 0;
+    this.shift.set(0, 0, 0);
+    this.flat = 1;
+    this.floor = 0;
+    this.firm[0] = this.firm[1] = false;
     this.headPitch = -0.1;
     this.handSize = 1;
     this.stiff = 190;
@@ -223,7 +234,8 @@ export function flop(s: Stance, t: number, t0: number, speed: number): void {
   const jiggle = Math.sin(t * 17) * 0.02 * Math.min(1, speed / 3);
   s.quick = 17;
   s.pitch = 1.16 - hop * 0.15;
-  s.lift = 0.4 - CENTRE + hop * 0.3 + jiggle * 0.5;
+  s.flat = 0.92;
+  s.lift = 0.38 - CENTRE + hop * 0.3 + jiggle * 0.5;
   s.roll = Math.sin(t * 5.2) * 0.1 * Math.min(1, speed / 2);
   s.stretch = 0.07 + hop * 0.12;
   s.headPitch = -0.92;
@@ -419,21 +431,184 @@ export function shrug(s: Stance, t: number): void {
 }
 const mixed: Mood = { ...MOODS.focused, browSkew: 0.8, browLift: 0.03, smile: -0.4 };
 
-/** Sitting in a trolley. The character's own floor (y = 0) is the seat. */
-export function ride(s: Stance, t: number, speed: number, push: Flat): void {
-  const fast = smooth(1, 4, speed);
-  s.lift = -0.235 + Math.abs(Math.sin(t * 11)) * 0.02 * fast;
-  s.lean.set(clamp(-push.x * 0.03, -0.35, 0.35), 0, -0.1 + clamp(-push.z * 0.025, -0.3, 0.25));
-  s.headPitch = -0.12;
+/** In a trolley without a simulation. The character's own floor (y = 0) is the seat. */
+export function ride(s: Stance, t: number, speed: number): void {
+  handsUp(s, t, 1);
+  s.lift = SEAT_LIFT + Math.abs(Math.sin(t * 11)) * 0.02;
+  s.lean.set(0, 0, -0.1);
+  for (let i = 0; i < 2; i++) {
+    s.feet[i].set((i ? 1 : -1) * 0.17, 0.2, 0.44);
+    s.toes[i] = -0.9;
+  }
+  s.face(MOODS.happy, MOODS.whee, smooth(1, 4, speed));
+}
+
+// --- On wheels --------------------------------------------------------------
+
+/** Hands in the air, the only way to ride fast. */
+export function handsUp(s: Stance, t: number, amount: number): void {
   for (let i = 0; i < 2; i++) {
     const side = i ? 1 : -1;
-    s.hands[i].set(side * (0.56 + Math.sin(t * 8 + i * 2) * 0.05), 1.05 + fast * 0.1 + Math.sin(t * 9 + i * 1.7) * 0.07, 0.08);
-    s.feet[i].set(side * 0.17, 0.2, 0.44);
-    s.toes[i] = -0.9;
+    s.hands[i].lerp(TMP.set(side * (0.56 + Math.sin(t * 8 + i * 2) * 0.05), 1.16 + Math.sin(t * 9 + i * 1.7) * 0.07, 0.08), amount);
   }
   s.stiff = 300;
   s.damp = 18;
-  s.face(MOODS.happy, MOODS.whee, fast);
+}
+
+/** Bottom down and feet up. Comes last, so that whatever the arms do, they stay in their seat. */
+export function seated(s: Stance, t: number, speed: number, push: Flat, give: number, up: number): void {
+  s.pitch = s.roll = s.yaw = 0;
+  s.stretch = clamp(s.stretch, -0.1, 0.06);
+  s.lift = SEAT_LIFT + up + Math.abs(Math.sin(t * 11)) * 0.018 * smooth(1, 4, speed);
+  s.lean.set(clamp(s.lean.x * 0.4 - push.x * 0.03, -give, give), 0, clamp(s.lean.z * 0.4 - push.z * 0.025, -give, give));
+  s.footStiff = 700;
+}
+
+/** Walking a trolley or a cart by its handle, with both arms straight and a serious face. */
+export function pushAlong(s: Stance, speed: number): void {
+  // Leaning in from further back, so that the handle stays in front of the belly.
+  s.shift.z = -0.3;
+  for (const f of s.feet) f.z -= 0.3;
+  s.lean.z += 0.2 + Math.min(0.12, speed * 0.06);
+  s.headPitch -= 0.12;
+  s.face(MOODS.determined, MOODS.panic, smooth(2.4, 4, speed));
+}
+
+// --- The grippy sock, crawling and climbing -------------------------------------
+
+/** One heel dug in, everything else behind it. Agony at speed, and very pleased with itself at the end. */
+export function brace(s: Stance, to: Flat, speed: number, t: number): void {
+  const hard = smooth(0.4, 2.2, speed);
+  const shake = Math.sin(t * 58) * 0.014 * hard;
+  const back = 0.28 + hard * 0.42;
+  s.lean.set(-to.x * back + shake, 0, -to.z * back);
+  s.roll = shake;
+  s.stretch = 0.04 * hard;
+  s.quick = 26;
+  s.headPitch = 0.05;
+  s.headYaw = to.z > -0.35 ? clamp(Math.atan2(to.x, to.z), -0.8, 0.8) : 0;
+  // The sock is on foot 1.
+  s.feet[1].set(0.12 + to.x * 0.5 + shake, 0.075, to.z * 0.5);
+  s.toes[1] = -0.62 * to.z;
+  s.feet[0].set(-0.17 - to.x * 0.05, 0.065 + hard * 0.16, -to.z * 0.05);
+  s.toes[0] = 0.4 * hard;
+  s.footStiff = 1600;
+  for (let i = 0; i < 2; i++) s.hands[i].set((i ? 1 : -1) * (0.56 + shake * 2), 0.62 + hard * 0.3, 0.12 + hard * 0.12);
+  s.stiff = 600;
+  s.damp = 32;
+  s.face(MOODS.smug, MOODS.strain, hard);
+}
+
+/** Wriggling out from under a table: arms paddle one after the other and the bottom follows like a caterpillar. */
+export function crawl(s: Stance, t: number, going: number): void {
+  const a = t * 8.5;
+  const hump = Math.max(0, Math.sin(a * 2)) * going;
+  s.flat = 0.72;
+  s.pitch = 1.34 + hump * 0.12;
+  s.lift = 0.3 - CENTRE + hump * 0.035;
+  s.yaw = 0;
+  s.roll = Math.sin(a) * 0.2 * going;
+  s.lean.x = Math.sin(a) * 0.05 * going;
+  s.stretch = 0.06 - Math.sin(a * 2) * 0.09 * going;
+  s.headPitch = -1;
+  s.headYaw = Math.sin(a) * -0.2 * going;
+  s.reach = 1.05;
+  for (let i = 0; i < 2; i++) {
+    const side = i ? 1 : -1;
+    const b = a + i * Math.PI;
+    s.hands[i].set(side * (0.34 + Math.cos(b) * 0.05), 0.1 + Math.max(0, Math.cos(b)) * 0.13 * going, 0.72 + Math.sin(b) * 0.24 * going);
+    s.feet[i].set(side * (0.2 + Math.max(0, Math.cos(b)) * 0.06), 0.1, -0.62 - Math.sin(b) * 0.13 * going);
+    s.toes[i] = 1.45;
+  }
+  s.stiff = 700;
+  s.damp = 40;
+  s.footStiff = 900;
+  s.face(MOODS.strain, MOODS.focused, 1 - going);
+}
+
+/** Hauling themselves in by the fringe of a rug, hand over hand. `to` points at it. */
+export function haul(s: Stance, x: number, z: number, to: Flat, t: number): void {
+  const a = t * 11;
+  s.lean.set(to.x * 0.62, 0, to.z * 0.62);
+  s.lift = -0.13 + Math.abs(Math.sin(a)) * 0.03;
+  s.stretch = -0.05 + Math.sin(a * 2) * 0.05;
+  s.roll = Math.sin(a) * 0.1;
+  s.headPitch = -0.45;
+  s.reach = 1.5;
+  for (let i = 0; i < 2; i++) {
+    const side = i ? 1 : -1;
+    const b = a + i * Math.PI;
+    const on = Math.sin(b) * 0.1;
+    s.hands[i].set(x + to.z * side * 0.17 + to.x * on, 0.1 + Math.max(0, Math.cos(b)) * 0.16, z - to.x * side * 0.17 + to.z * on);
+    s.feet[i].set(side * 0.17 - to.x * (0.26 + on), 0.065 + Math.max(0, Math.cos(b)) * 0.08, -to.z * (0.26 + on));
+    s.toes[i] = 0.7 * to.z;
+  }
+  s.stiff = 1200;
+  s.damp = 60;
+  s.face(MOODS.strain);
+}
+
+// --- Things that need special hands -----------------------------------------------
+
+/** A tray on one flat palm, high up, with the head well out of the way. */
+export function waiterTray(s: Stance, x: number, y: number, z: number): void {
+  s.shift.set(-0.17, 0, -0.12);
+  s.lean.set(Math.min(-0.04, s.lean.x * 0.5 - 0.22), 0, Math.min(-0.04, s.lean.z * 0.5 - 0.13));
+  s.stretch = Math.min(s.stretch, 0) - 0.03;
+  s.headYaw = clamp(s.headYaw, -0.35, 0.3) - 0.2;
+  for (let i = 0; i < 2; i++) {
+    s.feet[i].x -= 0.11;
+    s.feet[i].z -= 0.05;
+  }
+  s.hands[1].set(x + 0.02, y - 0.105, z);
+  s.firm[1] = true;
+}
+
+/** One hand on the lever and one on the horn. While it sprays they lean into the kick. */
+export function extinguish(s: Stance, x: number, y: number, z: number, spraying: boolean, t: number): void {
+  const shake = spraying ? Math.sin(t * 64) * 0.012 : 0;
+  s.hands[1].set(x + 0.1 + shake, y + 0.43, z - 0.02);
+  s.hands[0].set(x - 0.09 + shake, y + 0.2, z + 0.17);
+  s.firm[0] = s.firm[1] = true;
+  // Hips back, to keep it clear of the belly.
+  s.shift.set(-0.1, 0, spraying ? -0.3 : -0.12);
+  if (!spraying) return;
+  s.lean.set(shake, 0, 0.26);
+  s.headPitch = -0.3;
+  s.headYaw = 0;
+  s.stretch = -0.05 + shake;
+  s.feet[0].set(-0.2, 0.065, 0.02);
+  s.feet[1].set(0.2, 0.065, -0.52);
+  s.toes[1] = 0.7;
+  s.footStiff = 900;
+  s.face(MOODS.shout);
+}
+
+/** One arm goes as far as it takes, and the rest of them goes after it. */
+export function stretchFor(s: Stance, i: number, at: THREE.Vector3, t: number, seatedNow: boolean): void {
+  const d = Math.hypot(at.x, at.z) || 1;
+  const x = at.x / d;
+  const z = at.z / d;
+  const tremble = Math.sin(t * 34) * 0.012;
+  if (!seatedNow) {
+    const lean = Math.min(0.68, 0.3 + d * 0.22);
+    s.lean.set(x * lean, 0, z * lean + tremble * 0.5);
+    s.stretch = 0.15;
+    // Up on one toe, with the other leg out behind.
+    const back = x > 0 ? 0 : 1;
+    s.feet[back].set((back ? 0.16 : -0.16) - x * 0.36, 0.2, -z * 0.36);
+    s.toes[back] = 0.8 * z;
+    s.feet[1 - back].set((back ? -0.14 : 0.14) + x * 0.06, 0.065, z * 0.06);
+  }
+  s.headYaw = clamp(Math.atan2(x, z), -1, 1) * 0.85;
+  s.headPitch = -0.25;
+  s.lookX = clamp(x, -0.6, 0.6);
+  s.reach = Math.max(s.reach, 6);
+  const far = Math.hypot(at.x, at.y - 0.8, at.z) || 1;
+  // Fingertips on it, not through it.
+  s.hands[i].set(at.x - (at.x / far) * 0.11 + tremble, at.y - ((at.y - 0.8) / far) * 0.11, at.z - (at.z / far) * 0.11);
+  s.firm[i] = true;
+  s.face(MOODS.strain);
 }
 
 const TMP = new V();

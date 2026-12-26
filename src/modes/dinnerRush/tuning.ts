@@ -28,6 +28,8 @@ export const RUSH = {
   /** Orders open at once: this many, plus one per player. */
   openOrders: 1,
   firstOrders: seconds(1),
+  /** Nobody could carry an order that comes in later than this. */
+  noNewOrders: seconds(7),
   orderGap: seconds(1.6),
   orderTime: seconds(30),
   orderTimePerDish: seconds(3),

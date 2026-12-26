@@ -14,6 +14,7 @@ const times: number[] = [];
 const kept: number[] = [];
 const THRIFT = [3, 3, 4, 6];
 const byThrift: Record<number, number[]> = { 3: [], 4: [], 6: [] };
+const winners: number[] = [];
 let ends = 0;
 let changes = 0;
 let throws = 0;
@@ -49,6 +50,7 @@ for (let g = first; g < first + races; g++) {
   }
   const d = derby(w);
   ends += d.clock / 60;
+  winners.push(d.place.indexOf(1) + 1);
   d.done.forEach((t, i) => {
     if (t) {
       times.push(t / 60);
@@ -67,7 +69,7 @@ const at = (k: number) => times[Math.min(times.length - 1, Math.floor(times.leng
 const n = crowd * races;
 const per = (v: number) => (v / n).toFixed(1);
 console.log(`${crowd} racing, ${races} races: ${times.length} of ${n} finished. Times ${at(0)} / ${at(0.5)} / ${at(1)} s. Races end after ${(ends / races).toFixed(0)} s.`);
-console.log(`  kept ${(kept.reduce((a, b) => a + b, 0) / kept.length).toFixed(1)} items. Per player: ${per(throws)} throws, ${per(pushes)} shoves. Lead changes ${(changes / races).toFixed(1)} a race.`);
+console.log(`  kept ${(kept.reduce((a, b) => a + b, 0) / kept.length).toFixed(1)} items. Per player: ${per(throws)} throws, ${per(pushes)} shoves. Lead changes ${(changes / races).toFixed(1)} a race. Won by player ${winners.join(', ')}.`);
 console.log(`  average speed ${(speedSum / ticks).toFixed(2)} m/s, still ${((still / ticks) * 100).toFixed(0)}%, on foot ${((afoot / ticks) * 100).toFixed(0)}%`);
 console.log(`  per race: ${Object.entries(count).filter(([k]) => k !== 'bump' && k !== 'land').map(([k, v]) => `${k} ${(v / races).toFixed(1)}`).join(', ')}`);
 for (const [k, v] of Object.entries(byThrift)) console.log(`  keeping ${k}: ${v.length} home, average time after bonus ${(v.reduce((a, b) => a + b, 0) / v.length).toFixed(0)} s`);

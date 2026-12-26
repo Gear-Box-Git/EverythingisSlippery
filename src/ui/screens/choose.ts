@@ -36,7 +36,7 @@ export class Choose implements Screen {
     private readonly party: Party,
     private readonly go: { back(): void; next(): void; learn(): void; game(): void },
   ) {
-    this.show = new Showcase(app.canvas, 0xffd21f, { width: GAP * MAX_SEATS + 0.8, look: 0, up: 0.16 });
+    this.show = new Showcase(app.canvas, 0xffd21f, { width: GAP * MAX_SEATS + 0.8, tall: 3.6, look: 0, up: 0.16 });
     const row = pick(this.el, '.slots');
     for (let i = 0; i < MAX_SEATS; i++) row.append((this.slots[i] = make('slot')));
     pick(this.el, '[data-back]').onclick = () => go.back();
@@ -187,7 +187,7 @@ export class Choose implements Screen {
     setHtml(
       pick(this.el, '.room'),
       code
-        ? `<button class="card code" data-do="copy" aria-label="Copy the room code ${esc(code)}"><small>${performance.now() - this.copied < 2000 && this.copied ? 'Copied' : 'Room code'}</small><b class="big">${esc(code)}</b></button>`
+        ? `<button class="card code" data-do="copy" aria-label="Copy the room code ${esc(code)}"><small>${performance.now() - this.copied < 2000 && this.copied ? 'Copied' : 'Room code'}</small><b class="big">${esc(code)}</b></button>${this.party.address ? `<p class="card address"><small>No game on their computer? In a browser:</small><b>${esc(this.party.address)}</b></p>` : ''}`
         : '',
     );
   }

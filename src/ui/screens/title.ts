@@ -1,5 +1,6 @@
 import type { App } from '../../game/app';
 import { Crowd } from '../../game/crowd';
+import { desktop } from '../../game/desktop';
 import { practice } from '../../modes/practice';
 import { startMode, stepMode } from '../../modes/run';
 import { GameView } from '../../render/view';
@@ -14,6 +15,7 @@ export interface TitleChoices {
   learn(): void;
   practice(): void;
   settings(): void;
+  quit(): void;
 }
 
 /** The first page: the name, four ways in, and people who can't stop sliding about. */
@@ -25,10 +27,11 @@ export class Title implements Screen {
     <p class="card pitch">Ordinary jobs, in socks, on floors with almost no grip.</p>
     <nav class="menu">
       <button class="card yellow" data-go="play" data-first>Play together here</button>
-      <button class="card" data-go="online">Play online</button>
+      <button class="card" data-go="online">Play on other computers</button>
       <button class="card" data-go="learn">Learn to slide</button>
       <button class="card" data-go="practice">Free practice</button>
       <button class="card" data-go="settings">Settings</button>
+      ${desktop ? '<button class="card" data-go="quit">Quit</button>' : ''}
     </nav>`,
   );
   private world = startMode(practice, 5);

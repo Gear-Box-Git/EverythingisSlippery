@@ -38,7 +38,7 @@ export class Showcase {
   /** Paper keeps falling while this is on. */
   party = false;
 
-  constructor(canvas: HTMLCanvasElement, colour: number, camera: { width: number; look: number; up: number }) {
+  constructor(canvas: HTMLCanvasElement, colour: number, camera: { width: number; tall: number; look: number; up: number }) {
     this.stage = new Stage(canvas, W, D);
     this.front = D / 2;
     const { scene } = this.stage;
@@ -51,7 +51,7 @@ export class Showcase {
     this.stage.frameWith((c) => {
       // Wide enough for everyone, whatever the shape of the window.
       const half = Math.tan(THREE.MathUtils.degToRad(c.fov / 2));
-      const away = Math.max(camera.width / (2 * half * c.aspect), 3.6 / (2 * half));
+      const away = Math.max(camera.width / (2 * half * c.aspect), camera.tall / (2 * half));
       c.position.set(W / 2, camera.look + away * camera.up, this.front + away);
       c.lookAt(W / 2, camera.look, this.front);
     });

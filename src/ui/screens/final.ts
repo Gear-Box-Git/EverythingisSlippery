@@ -53,7 +53,7 @@ export class Final implements Screen {
     // With two or four players the steps would sit to one side.
     const middle = this.order.reduce((sum, _, k) => sum + STEP[k].x, 0) / this.order.length;
     this.spots = this.order.map((i, k) => ({ x: STEP[k].x - middle, height: team ? 0.5 : STEP[Math.min(places[i] - 1, STEP.length - 1)].height }));
-    this.show = new Showcase(app.canvas, 0x2fb5aa, { width: seats.length > 3 ? 9.6 : 7, look: 1.3, up: 0.12 });
+    this.show = new Showcase(app.canvas, 0x2fb5aa, { width: seats.length > 3 ? 9.6 : 7, tall: 5.4, look: 1.3, up: 0.12 });
 
     this.el = make(
       'page final',
