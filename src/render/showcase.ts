@@ -41,8 +41,7 @@ export class Showcase {
     this.front = D / 2;
     const { scene } = this.stage;
     scene.background = new THREE.Color(colour);
-    scene.fog = new THREE.Fog(colour, 22, 40);
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 48), gloss(colour, 0.35, 0.7));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.ShadowMaterial({ color: 0x17121f, opacity: 0.28 }));
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(W / 2, 0, D / 2);
     floor.receiveShadow = true;

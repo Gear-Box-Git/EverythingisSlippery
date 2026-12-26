@@ -123,8 +123,8 @@ kbd {
 .logo {
   font: 400 clamp(38px, min(8vw, 12.5vh), 118px) / 0.88 'Bowlby One', Impact, sans-serif;
   color: var(--yellow);
-  -webkit-text-stroke: clamp(8px, 1.2vw, 16px) var(--ink);
-  paint-order: stroke fill;
+  /* A ring of shadows, because a text outline grows spikes at sharp corners. */
+  text-shadow: calc(0.075em * 1.000) calc(0.075em * 0.000) 0 var(--ink), calc(0.075em * 0.951) calc(0.075em * 0.309) 0 var(--ink), calc(0.075em * 0.809) calc(0.075em * 0.588) 0 var(--ink), calc(0.075em * 0.588) calc(0.075em * 0.809) 0 var(--ink), calc(0.075em * 0.309) calc(0.075em * 0.951) 0 var(--ink), calc(0.075em * 0.000) calc(0.075em * 1.000) 0 var(--ink), calc(0.075em * -0.309) calc(0.075em * 0.951) 0 var(--ink), calc(0.075em * -0.588) calc(0.075em * 0.809) 0 var(--ink), calc(0.075em * -0.809) calc(0.075em * 0.588) 0 var(--ink), calc(0.075em * -0.951) calc(0.075em * 0.309) 0 var(--ink), calc(0.075em * -1.000) calc(0.075em * 0.000) 0 var(--ink), calc(0.075em * -0.951) calc(0.075em * -0.309) 0 var(--ink), calc(0.075em * -0.809) calc(0.075em * -0.588) 0 var(--ink), calc(0.075em * -0.588) calc(0.075em * -0.809) 0 var(--ink), calc(0.075em * -0.309) calc(0.075em * -0.951) 0 var(--ink), calc(0.075em * -0.000) calc(0.075em * -1.000) 0 var(--ink), calc(0.075em * 0.309) calc(0.075em * -0.951) 0 var(--ink), calc(0.075em * 0.588) calc(0.075em * -0.809) 0 var(--ink), calc(0.075em * 0.809) calc(0.075em * -0.588) 0 var(--ink), calc(0.075em * 0.951) calc(0.075em * -0.309) 0 var(--ink), 0 0.13em 0 var(--ink);
   transform: rotate(-3deg);
   transform-origin: left;
   margin-bottom: 0.12em;
@@ -369,8 +369,7 @@ kbd {
   place-items: center;
   font-size: clamp(80px, 17vw, 230px);
   color: var(--yellow);
-  -webkit-text-stroke: 18px var(--ink);
-  paint-order: stroke fill;
+  text-shadow: calc(0.05em * 1.000) calc(0.05em * 0.000) 0 var(--ink), calc(0.05em * 0.951) calc(0.05em * 0.309) 0 var(--ink), calc(0.05em * 0.809) calc(0.05em * 0.588) 0 var(--ink), calc(0.05em * 0.588) calc(0.05em * 0.809) 0 var(--ink), calc(0.05em * 0.309) calc(0.05em * 0.951) 0 var(--ink), calc(0.05em * 0.000) calc(0.05em * 1.000) 0 var(--ink), calc(0.05em * -0.309) calc(0.05em * 0.951) 0 var(--ink), calc(0.05em * -0.588) calc(0.05em * 0.809) 0 var(--ink), calc(0.05em * -0.809) calc(0.05em * 0.588) 0 var(--ink), calc(0.05em * -0.951) calc(0.05em * 0.309) 0 var(--ink), calc(0.05em * -1.000) calc(0.05em * 0.000) 0 var(--ink), calc(0.05em * -0.951) calc(0.05em * -0.309) 0 var(--ink), calc(0.05em * -0.809) calc(0.05em * -0.588) 0 var(--ink), calc(0.05em * -0.588) calc(0.05em * -0.809) 0 var(--ink), calc(0.05em * -0.309) calc(0.05em * -0.951) 0 var(--ink), calc(0.05em * -0.000) calc(0.05em * -1.000) 0 var(--ink), calc(0.05em * 0.309) calc(0.05em * -0.951) 0 var(--ink), calc(0.05em * 0.588) calc(0.05em * -0.809) 0 var(--ink), calc(0.05em * 0.809) calc(0.05em * -0.588) 0 var(--ink), calc(0.05em * 0.951) calc(0.05em * -0.309) 0 var(--ink), 0 0.09em 0 var(--ink);
   opacity: 0;
 }
 .shout.pop {

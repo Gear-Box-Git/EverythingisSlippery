@@ -39,6 +39,14 @@ export class Title implements Screen {
   constructor(app: App, go: TitleChoices) {
     const looks = LOOKS.map((_, i) => i).sort(() => Math.random() - 0.5);
     this.view = new GameView(app.canvas, practice.map, this.world, looks);
+    this.view.stage.frameWith((c) => {
+      // Low and close, with the room to the right of the words. In a tall window it stays behind them.
+      const { width, depth } = practice.map;
+      const wide = c.aspect > 1.2;
+      const away = wide ? 15.5 : 24;
+      c.position.set(width / 2 + 1.5, away * 0.5, depth / 2 + away);
+      c.lookAt(width / 2 + (wide ? -2.4 : 0), 0.6, depth / 2 + 0.2);
+    });
     for (const b of this.el.querySelectorAll<HTMLElement>('[data-go]')) b.onclick = () => go[b.dataset.go as keyof TitleChoices]();
     pick(this.el, '.logo').querySelectorAll('span').forEach((s, i) => s.style.setProperty('--i', String(i)));
     app.audio.music('menu');
