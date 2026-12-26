@@ -65,7 +65,7 @@ const kinds = {
 
   // Any room.
   polisher: { r: 0.45, h: 1.05, mass: 0, driven: true, bowls: true, cleans: 0.65 },
-  grippySock: { r: 0.14, h: 0.1, mass: 3 },
+  grippySock: { r: 0.2, h: 0.1, mass: 3 },
   extinguisher: { r: 0.12, h: 0.48, mass: 8, jet: { ticks: 200, push: 230 } },
 
   // Restaurant.
@@ -74,8 +74,8 @@ const kinds = {
 
   // Supermarket.
   trolley: { hx: 0.52, hy: 0.33, h: 0.95, mass: 22, seat: 0.4, basket: 8, rolls: 0.5, steers: true },
-  shelf: { hx: 1.2, hy: 0.35, h: 1.5, mass: 0 },
-  shelfEnd: { hx: 0.12, hy: 0.75, h: 1.6, mass: 0 },
+  shelf: { hx: 1.2, hy: 0.35, h: 1.2, mass: 0 },
+  shelfEnd: { hx: 0.12, hy: 0.75, h: 1.3, mass: 0 },
   freezer: { hx: 1.1, hy: 0.5, h: 0.85, mass: 0 },
   checkout: { hx: 1.1, hy: 0.4, h: 0.9, mass: 0 },
   crate: { hx: 0.35, hy: 0.25, h: 0.35, mass: 12 },
@@ -87,7 +87,7 @@ const kinds = {
   looRoll: { hx: 0.2, hy: 0.14, h: 0.28, mass: 3 },
 
   // Museum.
-  pillar: { r: 0.38, h: 3, mass: 0, post: true },
+  pillar: { r: 0.38, h: 1.35, mass: 0, post: true },
   plinth: { hx: 0.36, hy: 0.36, h: 0.85, mass: 0, platformGrip: 0.5 },
   goldenDuck: { r: 0.26, h: 0.5, mass: 12 },
   vase: { r: 0.2, h: 0.62, mass: 8 },
