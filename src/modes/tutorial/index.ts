@@ -88,13 +88,17 @@ export const tutorial: GameMode = {
     w.players.forEach((_, i) => {
       if (!s.done[i] && attempt(w, s, i)) {
         s.done[i] = 1;
+        cue(w, 'office-did', i);
         s.miss[i] = Miss.None;
         if (s.first < 0) s.first = 0;
       }
     });
     if (s.first >= 0) s.first++;
     const everyone = s.playing.includes(1) && s.playing.every((p, i) => !p || s.done[i]);
-    if (everyone || s.first > GRACE_TICKS || s.skip.some((t) => t >= SKIP_TICKS)) s.passed = 0;
+    if (everyone || s.first > GRACE_TICKS || s.skip.some((t) => t >= SKIP_TICKS)) {
+      s.passed = 0;
+      cue(w, s.first >= 0 ? 'office-pass' : 'office-skip');
+    }
   },
   result(w) {
     if (!tutorialState(w).finished) return null;
@@ -112,6 +116,12 @@ export const tutorial: GameMode = {
   },
 };
 
+/** Tells the sound and the screen about something, at the place it happened. */
+function cue(w: World, name: string, player = -1, value = 0): void {
+  const b = player >= 0 ? w.bodies[w.players[player].body] : { x: w.floor.width / 2, y: w.floor.depth / 2 };
+  w.events.push({ type: 'cue', cue: name, player, x: b.x, y: b.y, value });
+}
+
 function nextLesson(w: World, s: TutorialState): void {
   s.lesson++;
   s.ticks = 0;
@@ -119,8 +129,10 @@ function nextLesson(w: World, s: TutorialState): void {
   for (const key of ['done', 'armed', 'hold', 'floors', 'miss', 'skip'] as const) s[key].fill(0);
   if (s.lesson >= LESSON_COUNT) {
     s.finished = 1;
+    cue(w, 'office-finish');
     return;
   }
+  cue(w, 'office-next', -1, s.lesson);
   // Fresh socks, so that a thrown one never makes the next lesson harder.
   for (const p of w.players) p.socks = 2;
   for (const b of w.bodies) if (b.kind === 'sock' && b.heldBy < 0) b.alive = false;
@@ -195,6 +207,7 @@ function attempt(w: World, s: TutorialState, i: number): boolean {
 
     case Lesson.Floors: {
       const under = surfaceUnder(w, b);
+      const before = s.floors[i];
       if (under === Surface.Butter) s.floors[i] |= FloorBit.Butter;
       else if (under === Surface.Suds) s.floors[i] |= FloorBit.Suds;
       else if (under === Surface.Honey) s.floors[i] |= FloorBit.Honey;
@@ -204,6 +217,7 @@ function attempt(w: World, s: TutorialState, i: number): boolean {
         const hidden = w.floor.at(b.x, b.y);
         if (hidden !== Surface.Wax) s.floors[i] |= 1 << (hidden - 1);
       }
+      for (let k = 0; k < 4; k++) if ((s.floors[i] & ~before) >> k & 1) cue(w, 'office-floor', i, k + 1);
       return s.floors[i] === ALL_FLOORS;
     }
 

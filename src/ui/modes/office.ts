@@ -2,6 +2,7 @@ import type { Controls, ModeEntry, ModeShow, ShowContext } from '../../game/regi
 import { tutorial, tutorialState } from '../../modes/tutorial';
 import { FloorBit, LESSON_COUNT, Lesson, Miss, targets } from '../../modes/tutorial/lessons';
 import { LOOKS } from '../../render/looks';
+import { LIFT_DOORS } from '../../render/rooms/office';
 import { TutorialMarks } from '../../render/tutorialMarks';
 import type { Kind } from '../../sim/kinds';
 import type { World } from '../../sim/world';
@@ -94,6 +95,8 @@ class OfficeShow implements ModeShow {
   private readonly marks: TutorialMarks;
   private readonly card: HTMLElement;
   private shown = '';
+  /** How far the lift doors are open, from 0 to 1. */
+  private open = 0;
 
   constructor(private readonly context: ShowContext) {
     this.marks = new TutorialMarks(context.view.stage.camera);
@@ -120,6 +123,9 @@ class OfficeShow implements ModeShow {
   draw(w: World, dt: number): void {
     const s = tutorialState(w);
     if (s.lesson !== Lesson.Throw) this.marks.clearThrow();
+    const home = s.finished || (s.lesson === Lesson.Lift && s.passed >= 0);
+    this.open += ((home ? 1 : 0) - this.open) * Math.min(1, dt * 5);
+    for (const name of LIFT_DOORS) this.context.view.stage.scene.getObjectByName(name)?.scale.setX(1 - this.open * 0.88);
     this.marks.update(s.passed >= 0 || s.finished ? [] : targets(w), dt);
     const html = s.finished ? '' : this.html(w);
     if (html === this.shown) return;
