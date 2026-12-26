@@ -5,10 +5,12 @@ import { stateOf } from '../../modes/rug/state';
 import type { World } from '../../sim/world';
 import { LOOKS, type Look } from '../looks';
 import { canvasTexture, gloss, mesh } from '../materials';
+import { rugArt } from '../props/lobby';
 import type { GameView } from '../view';
 
 const WATER = 0x3aa8ff;
 const FOAM = 0xffffff;
+const TROUSERS = 0xffffff;
 
 /** Everything Last One on the Rug adds to the lobby: the big rug with its folds, splashes, and whoever is in the fountain. */
 export class RugScenery {
@@ -30,8 +32,7 @@ export class RugScenery {
     const { effects } = this.view;
     for (const c of rugCues(w)) {
       if (c.name === 'rug-splash') {
-        effects.burst(c.x, 0.55, c.y, 34, 3.4, WATER, 0.1, 2.6);
-        effects.burst(c.x, 0.6, c.y, 14, 2.2, FOAM, 0.08, 2.2);
+        effects.splash(c.x, 0.5, c.y, 1.4);
       } else if (c.name === 'rug-foam') this.froth = 2.2;
       else if (c.name === 'rug-climbed' || c.name === 'rug-fell') effects.burst(c.x, 0.08, c.y, 6, 1.1, 0xffe2b0, 0.05, 1);
     }
@@ -101,7 +102,7 @@ class BigRug {
     private readonly fullY: number,
   ) {
     this.cloth = new THREE.PlaneGeometry(1, 1, ALONG, ACROSS).rotateX(-Math.PI / 2) as THREE.PlaneGeometry;
-    const pile = new THREE.MeshStandardMaterial({ map: pattern(fullX / fullY), roughness: 0.95, side: THREE.DoubleSide });
+    const pile = new THREE.MeshStandardMaterial({ map: rugArt(fullX, fullY), roughness: 0.95, side: THREE.DoubleSide });
     const top = mesh(this.cloth, pile);
     top.frustumCulled = false;
     this.object.add(top);
@@ -164,37 +165,6 @@ class BigRug {
   }
 }
 
-/** The red and gold rug from the concept picture. */
-function pattern(shape: number): THREE.CanvasTexture {
-  const w = 1400;
-  const h = Math.round(w / shape);
-  return canvasTexture(w, h, (c) => {
-    c.fillStyle = '#e0202f';
-    c.fillRect(0, 0, w, h);
-    c.strokeStyle = '#ffc33d';
-    c.lineWidth = 14;
-    c.strokeRect(58, 58, w - 116, h - 116);
-    c.lineWidth = 5;
-    c.strokeRect(84, 84, w - 168, h - 168);
-    for (const x of [0.24, 0.5, 0.76]) {
-      c.save();
-      c.translate(x * w, h / 2);
-      c.fillStyle = '#ffeccb';
-      c.beginPath();
-      for (const [px, py] of [[0, -138], [130, 0], [0, 138], [-130, 0]]) c.lineTo(px, py);
-      c.fill();
-      c.fillStyle = '#f7ab2e';
-      c.beginPath();
-      c.arc(0, 0, 86, 0, Math.PI * 2);
-      c.fill();
-      c.rotate(Math.PI / 4);
-      c.fillStyle = '#e0202f';
-      c.fillRect(-41, -41, 82, 82);
-      c.restore();
-    }
-  });
-}
-
 // --- In the fountain --------------------------------------------------------
 
 /** Someone upside down in the water. All you see is trousers and two kicking legs. */
@@ -211,7 +181,7 @@ class Swimmer {
     const skin = gloss(look.skin, 0.3, 0.7);
     const bean = mesh(new THREE.SphereGeometry(0.37, 32, 24), skin, 0, -0.02, 0);
     bean.scale.y = 1.25;
-    const seat = mesh(new THREE.SphereGeometry(0.378, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.47), gloss(look.trousers, 0.4, 0.5), 0, 0, 0);
+    const seat = mesh(new THREE.SphereGeometry(0.378, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.47), gloss(TROUSERS, 0.4, 0.5), 0, 0, 0);
     seat.scale.y = 1.25;
     this.object.add(bean, seat);
 
@@ -222,7 +192,7 @@ class Swimmer {
       const foot = mesh(new THREE.CapsuleGeometry(0.095, 0.13, 6, 16), gloss(0xffffff, 0.6, 0.2), 0, 0.47, 0.07);
       foot.rotation.x = Math.PI / 2;
       leg.add(
-        mesh(new THREE.CylinderGeometry(0.088, 0.1, 0.2, 18), gloss(look.trousers, 0.4, 0.5), 0, 0.06, 0),
+        mesh(new THREE.CylinderGeometry(0.088, 0.1, 0.2, 18), gloss(TROUSERS, 0.4, 0.5), 0, 0.06, 0),
         mesh(new THREE.CylinderGeometry(0.082, 0.086, 0.3, 18), knit, 0, 0.28, 0),
         foot,
       );
@@ -231,7 +201,7 @@ class Swimmer {
       arm.position.set(side * 0.36, -0.05, 0.05);
       arm.add(
         mesh(new THREE.CapsuleGeometry(0.07, 0.24, 6, 12), skin, 0, 0.14, 0),
-        mesh(new THREE.SphereGeometry(0.105, 18, 14), gloss(look.hands, 0.3, 0.7), 0, 0.33, 0),
+        mesh(new THREE.SphereGeometry(0.105, 18, 14), gloss(look.skin, 0.3, 0.7), 0, 0.33, 0),
       );
       this.arms.push(arm);
       this.object.add(leg, arm);

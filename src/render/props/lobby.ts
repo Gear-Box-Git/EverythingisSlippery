@@ -558,7 +558,8 @@ export interface GrandRug {
 const FRINGE = 0.34;
 const RUG_TOP = 0.026;
 
-function rugArt(hx: number, hy: number): THREE.CanvasTexture {
+/** The pattern of the big red rug. */
+export function rugArt(hx: number, hy: number): THREE.CanvasTexture {
   const scale = 1536 / (hx * 2);
   return canvasTexture(1536, Math.round(hy * 2 * scale), (c) => {
     c.scale(scale, scale);
