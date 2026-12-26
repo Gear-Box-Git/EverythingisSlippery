@@ -20,6 +20,8 @@ type Phase = 'intro' | 'waiting' | 'play' | 'time' | 'results';
 
 /** How long the slides carry on under "Time!" before the results. */
 const TIME_MS = 2300;
+/** People are still mashing Shove when the results come up, and would skip them. */
+const STILL_MASHING_MS = 1200;
 
 export interface PlayOptions {
   app: App;
@@ -65,6 +67,8 @@ export class Play implements Screen {
   private paused = false;
   private gone = false;
   private timers: number[] = [];
+  /** Until then, presses are left over from the round. */
+  private readyAt = 0;
 
   private readonly sheet = pick(this.el, '.sheet');
   private readonly clock = pick(this.el, '.clock');
@@ -150,8 +154,10 @@ export class Play implements Screen {
 
   /** Leaves this screen once everyone online wants to. */
   private next(then: () => void): void {
-    if (this.phase === 'waiting') return;
+    if (this.phase === 'waiting' || performance.now() < this.readyAt) return;
     this.phase = 'waiting';
+    // The points may still be counting up on a page that is about to go.
+    for (const t of this.timers.splice(0)) clearTimeout(t);
     const { session } = this.o;
     if (session.online) setHtml(this.sheet, '<div class="card yellow big waiting">Waiting for the others</div>');
     void session.moveOn(this.step++).then(() => {
@@ -383,6 +389,7 @@ export class Play implements Screen {
         }
       });
     focusFirst(this.sheet);
+    this.readyAt = performance.now() + STILL_MASHING_MS;
 
     // Count the points up, one at a time, then put everyone in the order of the match.
     const rows = pick(this.sheet, '.rows');

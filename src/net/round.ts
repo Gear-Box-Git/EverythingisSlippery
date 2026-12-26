@@ -17,11 +17,16 @@ const TICKS_PER_MESSAGE = 2;
 const MARGINS = 60;
 /** Being further out than this is put right by a jump rather than by running a little faster. */
 const JUMP = 12;
-/** Longest time to spend per frame on catching up, in ms. */
+/** Time to spend per frame on catching up, in ms. */
 const CATCH_UP_MS = 10;
+/** A computer that draws slowly spends up to this share of its time on it, or it would never get there. */
+const CATCH_UP_SHARE = 0.5;
+const MOST_CATCH_UP_MS = 300;
 const CATCHING_UP_TICKS = 90;
 /** A gap between frames that means the page was asleep. */
 const PAUSE_MS = 400;
+/** The server sends something 60 times a second, so this long without a word is worth a notice. */
+const SILENCE_MS = 200;
 
 export interface RoundLink {
   sendControls(first: number, data: Uint8Array): void;
@@ -44,7 +49,12 @@ export class OnlineRound {
   /** Where the guess should be, in ticks. -1 until the server's clock starts. */
   private clock = -1;
   private last = -1;
+  /** The real time of the last frame. What `frame` is given may leave out long gaps. */
+  private lastTime = 0;
   private loaded = false;
+  /** Whether anything came since the last frame, and when that was last so. */
+  private news = false;
+  private heard = 0;
   private margins: number[] = [];
   /** After a jump of the clock, margins mean nothing until the server has controls from this tick on. */
   private trustFrom = 0;
@@ -87,6 +97,7 @@ export class OnlineRound {
   /** From the network. */
   receive(first: number, data: Uint8Array, margin: number): void {
     this.rollback.receive(first, data);
+    this.news = true;
     // Someone who only watches has no controls to be late with, and stays just ahead of the news.
     if (!this.here.length) margin = Math.round(this.clock - this.rollback.received + SPARE - 1);
     else if (margin === NO_MARGIN) return;
@@ -108,6 +119,8 @@ export class OnlineRound {
   frame(now: number, read: (player: number) => Input, hooks: TickHooks = {}): void {
     const passed = this.last < 0 ? 0 : Math.max(0, now - this.last);
     this.last = now;
+    if (this.news) this.heard = now;
+    this.news = false;
     if (!this.loaded) {
       this.loaded = true;
       this.link.sendLoaded();
@@ -119,7 +132,9 @@ export class OnlineRound {
     }
 
     const behind = r.received - r.settled;
-    const until = performance.now() + CATCH_UP_MS;
+    const time = performance.now();
+    const until = time + Math.min(MOST_CATCH_UP_MS, Math.max(CATCH_UP_MS, (time - this.lastTime) * CATCH_UP_SHARE));
+    this.lastTime = time;
     const done = r.settle(() => performance.now() > until);
     if (r.settled >= this.endsAt) this.ended = true;
     this.progress = done || behind < CATCHING_UP_TICKS ? 1 : r.settled / r.received;
@@ -133,8 +148,9 @@ export class OnlineRound {
     }
 
     const furthest = r.settled + MAX_GUESS;
-    this.waiting = this.clock > furthest + 1;
-    if (this.waiting) this.clock = furthest + 1;
+    // A computer that draws very slowly also gets this far ahead, but then the news is still coming in.
+    this.waiting = this.clock > furthest + 1 && now - this.heard > SILENCE_MS;
+    this.clock = Math.min(this.clock, furthest + 1);
 
     const due = Math.floor(this.clock) - r.tick;
     for (let i = 0; i < due; i++) {

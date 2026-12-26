@@ -219,7 +219,8 @@ export class Room {
       protocol: PROTOCOL,
       build: this.options.build,
       seats: this.seats,
-      ids: this.ids,
+      // After a refresh only the server knows them, and it goes by position.
+      ids: this.ids.length ? this.ids : undefined,
       token: this.token,
       takeover: this.takeover,
       round: this.round?.id,

@@ -28,7 +28,7 @@ const press = async (page: Page, what: string) => {
 };
 const pages: Page[] = [];
 const open = async (url: string, name: string) => {
-  const page = await (await browsers[pages.length].newContext({ viewport: { width: 800, height: 450 } })).newPage();
+  const page = await (await browsers[pages.length].newContext({ viewport: { width: 640, height: 360 } })).newPage();
   pages.push(page);
   page.setDefaultTimeout(90_000);
   page.on('pageerror', (e: Error) => (failed ||= `${name}: ${e.message}`));
@@ -60,30 +60,41 @@ try {
     const name = await host.textContent('.intro h2');
     for (const p of pages) await press(p, '.intro [data-next]');
     say('round', round, name);
+    // Not Space, which would also press the button on the results.
     // Hold a key for a while, then another, on both keyboards.
-    let playing = true;
-    const keys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'KeyC'];
+    const keys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'ShiftLeft', 'KeyC'];
+    let reloading = false;
     const mash = pages.map(async (p, i) => {
-      for (let n = i; playing; n++) {
+      for (let n = i; !failed && !(await p.$('.results').catch(() => null)); n++) {
+        if (reloading) {
+          await host.waitForTimeout(200);
+          continue;
+        }
         const pair = [keys[(n * 5 + i) % 4], keys[4 + ((n * 7 + i) % 3)]];
         for (const k of pair) await p.keyboard.down(k);
         await p.waitForTimeout(450);
         for (const k of pair) await p.keyboard.up(k);
       }
+      say(i ? 'guest' : 'host', 'sees the results');
     });
     for (const m of mash) m.catch(() => {});
+    const late = setTimeout(() => (failed ||= `Round ${round} never ended`), 300_000);
     await host.waitForTimeout(20_000);
     for (const [i, p] of pages.entries()) await p.screenshot({ path: `${folder}/round${round}-${i ? 'guest' : 'host'}.png` });
-    if (round === 2) {
+    if (round === Math.min(2, Number(rounds))) {
       say('the guest refreshes the page in the middle of the round');
+      reloading = true;
       await guest.reload();
+      say('and is back');
+      reloading = false;
     }
-    await Promise.all(pages.map((p) => p.waitForSelector('.results', { timeout: 200_000 })));
-    playing = false;
+    // Each stops by itself when its own results are up.
     await Promise.all(mash);
+    clearTimeout(late);
     await host.waitForTimeout(5000);
     const tables = await Promise.all(pages.map((p) => p.$$eval('.results h2, .results .rows li', (all: Element[]) => all.map((e) => (e.querySelector('.total') ? `${e.querySelector('b')!.textContent} ${e.querySelector('.total')!.textContent}` : e.textContent)))));
     say(...tables[0]);
+    if (failed) throw new Error(failed);
     if (JSON.stringify(tables[0]) !== JSON.stringify(tables[1])) throw new Error(`The scores differ: ${JSON.stringify(tables)}`);
     for (const p of pages) await press(p, '.results [data-next]');
   }
