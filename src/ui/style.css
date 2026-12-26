@@ -348,7 +348,7 @@ kbd {
 .player small {
   grid-column: 1 / -1;
 }
-.with-sheet .hud {
+.with-sheet .hud, .with-sheet .mode-layer {
   visibility: hidden;
 }
 .name {
@@ -655,7 +655,7 @@ input[type='text'] {
   }
 }
 @media (max-height: 620px) {
-  .pitch, .about {
+  .pitch, .about, .slot dl, .hint {
     display: none;
   }
   .menu {

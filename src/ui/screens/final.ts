@@ -62,7 +62,7 @@ export class Final implements Screen {
         <tbody>${this.order.map((i) => `<tr style="--c:${LOOKS[seats[i].look].colour}"><th><i></i>${esc(seats[i].name)}</th>${board.rounds.map((r) => `<td>${r.points[i]}</td>`).join('')}<td><b>${totals[i]}</b></td></tr>`).join('')}</tbody></table>
         <div class="foot-buttons">
           ${go.again ? '<button class="card yellow" data-again data-first>Play again</button>' : ''}
-          ${go.change ? '<button class="card" data-change>${go.changeText}</button>' : ''}
+          ${go.change ? `<button class="card" data-change>${esc(go.changeText)}</button>` : ''}
           ${go.wait ? `<p class="card">${esc(go.wait)}</p>` : ''}
           <button class="card" data-sound="back" data-menu>Menu</button>
         </div>
