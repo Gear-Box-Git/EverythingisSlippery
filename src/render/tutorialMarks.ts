@@ -5,6 +5,8 @@ import { canvasTexture, gloss, mesh } from './materials';
 const YELLOW = 0xffd21f;
 const PINK = 0xff2f6d;
 const INK = '#17121f';
+/** Marks are drawn on their own layer, which the mirror in the floor doesn't see. Mirrored words are hard to ignore. */
+const LAYER = 1;
 /** How long the arrows after a throw stay, in seconds. */
 const THROW_SECONDS = 3;
 
@@ -140,7 +142,8 @@ export class TutorialMarks {
   private time = 0;
   private left = 0;
 
-  constructor() {
+  constructor(camera: THREE.Camera) {
+    camera.layers.enable(LAYER);
     this.ink = [0xffffff, PINK].map((color) => new THREE.MeshBasicMaterial({ color, transparent: true, toneMapped: false }));
     const [it, me] = this.ink.map((m) => new THREE.Mesh(this.arrowShape, m));
     it.position.set(0.9, 0.05, 0);
@@ -175,6 +178,11 @@ export class TutorialMarks {
     place(this.you, -2.1);
   }
 
+  /** Drops the arrows early, when the lesson moves on. */
+  clearThrow(): void {
+    this.left = 0;
+  }
+
   update(targets: readonly Target[], dt: number): void {
     this.time += dt;
     while (this.marks.length < targets.length) {
@@ -183,6 +191,8 @@ export class TutorialMarks {
       this.object.add(m.object);
     }
     this.marks.forEach((m, k) => m.update(targets[k], this.time, k));
+
+    this.object.traverse((o) => o.layers.set(LAYER));
 
     this.left = Math.max(0, this.left - dt);
     const seen = Math.min(1, this.left / 0.4);

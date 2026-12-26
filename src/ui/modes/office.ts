@@ -91,11 +91,12 @@ const SKIP = 25;
 const seconds = (ticks: number) => ticks / 60;
 
 class OfficeShow implements ModeShow {
-  private readonly marks = new TutorialMarks();
+  private readonly marks: TutorialMarks;
   private readonly card: HTMLElement;
   private shown = '';
 
   constructor(private readonly context: ShowContext) {
+    this.marks = new TutorialMarks(context.view.stage.camera);
     context.view.stage.scene.add(this.marks.object);
     this.card = document.createElement('div');
     this.card.className = 'lesson';
@@ -118,6 +119,7 @@ class OfficeShow implements ModeShow {
 
   draw(w: World, dt: number): void {
     const s = tutorialState(w);
+    if (s.lesson !== Lesson.Throw) this.marks.clearThrow();
     this.marks.update(s.passed >= 0 || s.finished ? [] : targets(w), dt);
     const html = s.finished ? '' : this.html(w);
     if (html === this.shown) return;
@@ -138,7 +140,9 @@ class OfficeShow implements ModeShow {
     const people = w.players.map((_, i) => i).filter((i) => s.playing[i]);
     const colour = (i: number) => LOOKS[(this.context.looks[i] ?? i) % LOOKS.length].colour;
     const pips = Array.from({ length: LESSON_COUNT }, (_, i) => `<i class="${i < s.lesson || (i === s.lesson && s.passed >= 0) ? 'on' : ''}"></i>`).join('');
-    const top = `<div class="pips" role="img" aria-label="Lesson ${s.lesson + 1} of ${LESSON_COUNT}">${pips}</div>`;
+    const who =
+      people.length > 1 ? `<div class="who">${people.map((i) => `<i class="${s.done[i] ? 'done' : ''}" style="background:${colour(i)}"></i>`).join('')}</div>` : '';
+    const top = `<div class="top"><div class="pips" role="img" aria-label="Lesson ${s.lesson + 1} of ${LESSON_COUNT}">${pips}</div>${who}</div>`;
     if (s.passed >= 0) return `${top}<div class="big">${people.some((i) => s.done[i]) ? 'Nicely slid' : 'Skipped'}</div>`;
 
     const keys = (text: string) =>
@@ -163,11 +167,7 @@ class OfficeShow implements ModeShow {
             return `<div class="${been.length && been.length === people.length ? 'been' : ''}" style="--f:${f.colour}"><b>${f.name}</b>${f.say}<span>${dots}</span></div>`;
           }).join('')}</div>`
         : '';
-    const who =
-      people.length > 1 && s.lesson !== Lesson.Floors
-        ? `<div class="who">${people.map((i) => `<i class="${s.done[i] ? 'done' : ''}" style="background:${colour(i)}"></i>`).join('')}</div>`
-        : '';
-    return `${top}<div class="big">${lesson.title}</div><p>${keys(lesson.say)}</p>${floors}${hint ? `<p class="hint">${hint}</p>` : ''}${who}${skip}`;
+    return `${top}<div class="big">${lesson.title}</div><p>${keys(lesson.say)}</p>${floors}${hint ? `<p class="hint">${hint}</p>` : ''}${skip}`;
   }
 }
 
