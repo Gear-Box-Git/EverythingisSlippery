@@ -3,9 +3,9 @@ import { closestPoint, contains } from '../../sim/collide';
 import { KINDS } from '../../sim/kinds';
 import { PI, TAU, atan2, cos, len, sin } from '../../sim/math';
 import { dropCarried } from '../../sim/moves';
-import { DT, Surface } from '../../sim/tuning';
+import { DT, Surface, TICK_RATE } from '../../sim/tuning';
 import { type Body, FLOOR, Pose, type World, addBody } from '../../sim/world';
-import type { GameMode } from '../mode';
+import type { GameMode, RoundSetup } from '../mode';
 import { cue } from './cues';
 import { Phase, stateOf } from './state';
 import { DUNK, EVENTS, POINTS, RUG } from './tuning';
@@ -16,18 +16,36 @@ import { DUNK, EVENTS, POINTS, RUG } from './tuning';
  * grab the fringe and climb back. Going into the fountain is, until the next ride.
  */
 export const lastOnTheRug: GameMode = {
-  id: 'rug',
+  id: 'last-on-the-rug',
   name: 'Last One on the Rug',
+  kind: 'contest',
+  tagline: 'One big rug, already moving. Shove everyone else off before it reaches the fountain.',
+  rules: [
+    `Last one on the rug: ${POINTS.alone} points. Share it at the fountain: ${POINTS.shared} each.`,
+    `Fell off? Grab the fringe and climb back on.`,
+    `Knock someone into the fountain: ${POINTS.dunk} point, and they miss the rest of the ride.`,
+  ],
   map: lobby,
+  minPlayers: 2,
   setup,
   step,
-  isOver: (w) => stateOf(w).phase === Phase.Over,
-  scores: (w) => stateOf(w).score.slice(),
+  result(w) {
+    const s = stateOf(w);
+    if (s.phase !== Phase.Over) return null;
+    const best = Math.max(...s.score);
+    const headline = best === 0 ? 'The fountain won' : `${s.ride} rides, and the best of you scored ${best}`;
+    return { scores: s.score.slice(), headline };
+  },
+  timeLeft: (w) => Math.max(0, RUG.roundTicks - stateOf(w).clock) / TICK_RATE,
+  status(w, player) {
+    const s = stateOf(w);
+    const where = s.out[player] ? 'out' : isOnRug(w, player) ? 'on the rug' : isHangingOn(w, player) ? 'hanging on' : 'off the rug';
+    return `${s.score[player]} · ${where}`;
+  },
 };
 
-function setup(w: World): void {
+function setup(w: World, round: RoundSetup): void {
   const none = () => w.players.map(() => 0);
-  const seed = typeof w.mode.seed === 'number' ? Math.floor(Math.abs(w.mode.seed)) % 2147483646 : 0;
   const waiting = (['luggageCart', 'butterDish', 'suitcase', 'suitcaseSmall', 'suitcase'] as const).map((kind) => {
     const b = addBody(w, kind, LIFTS[0], 0.6);
     b.alive = false;
@@ -36,7 +54,7 @@ function setup(w: World): void {
   const polisher = addBody(w, 'polisher', 15, 5.4);
   polisher.alive = false;
   Object.assign(w.mode, {
-    seed: seed + 1,
+    seed: (Math.floor(Math.abs(round.seed)) % 2147483646) + 1,
     clock: 0,
     phase: Phase.Ride,
     since: 0,
