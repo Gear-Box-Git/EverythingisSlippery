@@ -1,0 +1,176 @@
+.rush-orders {
+  position: absolute;
+  top: var(--gap);
+  left: var(--gap);
+  right: calc(50% + 90px);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ticket {
+  display: grid;
+  gap: 3px;
+  min-width: 128px;
+  padding: 6px 12px 8px;
+  font-weight: 800;
+  animation: ticket-in 320ms cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+.ticket span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ticket svg {
+  width: 24px;
+  height: 24px;
+}
+.ticket.low {
+  animation: ticket-low 500ms infinite alternate;
+}
+.rush-orders .left, .rush-tag .left {
+  display: block;
+  height: 11px;
+  border: 3px solid var(--ink);
+  border-radius: 9px;
+  background: linear-gradient(var(--bar, var(--teal)) 0 0) left / calc(var(--left) * 100%) 100% no-repeat #dcdcdc;
+}
+.low .left {
+  --bar: var(--pink);
+}
+.rush-tables, .rush-pop, .rush-banner {
+  pointer-events: none;
+}
+.rush-tag, .rush-pop {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.rush-tag {
+  display: grid;
+  grid-template-columns: auto auto 30px;
+  align-items: center;
+  gap: 1px 5px;
+  font: 400 15px/1 'Bowlby One', Impact, sans-serif;
+}
+.rush-tag b {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  font-weight: 400;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: #fff;
+}
+.rush-tag.open {
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-bottom-width: 6px;
+  border-radius: 13px;
+  padding: 4px 8px 5px 5px;
+  font-size: 19px;
+}
+.rush-tag.open b {
+  background: var(--yellow);
+  font-size: 15px;
+}
+.rush-tag svg {
+  width: 30px;
+  height: 30px;
+}
+.rush-tag .left {
+  grid-column: 1 / -1;
+  height: 8px;
+  border-width: 2px;
+}
+.rush-tag.low {
+  background: #ffd3df;
+}
+.rush-pop > * {
+  border: 4px solid var(--ink);
+  border-bottom-width: 8px;
+  border-radius: 13px;
+  padding: 5px 13px;
+  white-space: nowrap;
+  animation: rush-pop 1.1s both;
+}
+.rush-pop .points {
+  background: var(--c);
+}
+.rush-pop .pile {
+  background: var(--pink);
+  color: #fff;
+  rotate: 3deg;
+}
+.rush-banner {
+  position: absolute;
+  top: 17%;
+  left: 50%;
+  opacity: 0;
+  padding: 8px 22px 6px;
+  font-size: clamp(24px, 3.2vw, 46px);
+  color: #fff;
+  background: var(--pink);
+  border: 5px solid var(--ink);
+  border-bottom-width: 11px;
+  border-radius: 18px;
+  white-space: nowrap;
+  transform: translateX(-50%) rotate(-2deg);
+}
+.rush-banner.go {
+  animation: rush-banner 2.2s both;
+}
+@keyframes ticket-in {
+  from {
+    transform: translateY(-130%);
+  }
+}
+@keyframes ticket-low {
+  to {
+    background: #ffd3df;
+  }
+}
+@keyframes rush-pop {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  18% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  30%, 70% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-38px);
+    opacity: 0;
+  }
+}
+@keyframes rush-banner {
+  0% {
+    transform: translateX(-160%) rotate(-9deg);
+    opacity: 1;
+  }
+  18%, 78% {
+    transform: translateX(-50%) rotate(-2deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(110%) rotate(6deg);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ticket.low {
+    animation: none;
+  }
+}
+@media (max-width: 760px) {
+  .ticket {
+    min-width: 0;
+    padding: 4px 8px;
+    font-size: 14px;
+  }
+}

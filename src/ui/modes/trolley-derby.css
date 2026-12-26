@@ -1,0 +1,31 @@
+.derby-togo,
+.derby-news {
+  position: absolute;
+  font: 400 clamp(20px, 2.6vw, 34px) / 1.1 'Bowlby One', Impact, sans-serif;
+}
+.derby-togo {
+  top: clamp(10px, 2vw, 24px);
+  left: clamp(10px, 2vw, 24px);
+  background: var(--yellow);
+}
+.derby-news {
+  left: 50%;
+  top: 17%;
+  max-width: min(90vw, 720px);
+  text-align: center;
+  background: #d9134f;
+  color: #fff;
+  transform: translate(-50%, 0) rotate(-1.5deg);
+  transition:
+    opacity 0.15s,
+    transform 0.25s cubic-bezier(0.3, 1.7, 0.5, 1);
+}
+.derby-news.away {
+  opacity: 0;
+  transform: translate(-50%, -30px) rotate(-1.5deg) scale(0.9);
+}
+@media (prefers-reduced-motion: reduce) {
+  .derby-news {
+    transition: opacity 0.15s;
+  }
+}

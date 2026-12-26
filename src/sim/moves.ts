@@ -1,8 +1,9 @@
 import { applyImpulse, closestPoint, closing, contains, girth, invMass, isLoose } from './collide';
+import { CELL } from './floor';
 import { KINDS } from './kinds';
 import { TAU, atan2, clamp, cos, len, sin, wrapAngle } from './math';
-import { BUTTER, DT, FLOP, GRAB, GRIPPY, HONEY_FLING_SPEED, JET, PUSH, RIDE, SHOVE, SHUFFLE, Surface } from './tuning';
-import { dismount, freeSpot, moverOf, seatInReach, mount, settleMass, stow, topItem, basketInReach } from './ride';
+import { BUTTER, DT, FLOP, GRAB, GRIPPY, HONEY_FLING_SPEED, JET, PUSH, RIDE, SHOVE, SHUFFLE, Surface, TRAY } from './tuning';
+import { basketInReach, dismount, freeSpot, mount, moverOf, seatInReach, settleMass, stow, topItem } from './ride';
 import { AIR, type Body, Button, FLOOR, type Input, type Player, Pose, type World } from './world';
 
 /** The four moves: shuffle, shove or throw, grab and flop. */
@@ -139,7 +140,9 @@ export type Push =
 /** What would happen if this player let go of shove right now. */
 export function planPush(w: World, index: number, notch: number): Push {
   const p = w.players[index];
-  if (p.carrying >= 0) return { type: 'throw', item: w.bodies[p.carrying] };
+  const hands = p.carrying >= 0 ? w.bodies[p.carrying] : null;
+  const oneHand = hands !== null && !!KINDS[hands.kind].oneHand;
+  if (hands && !oneHand) return { type: 'throw', item: hands };
   const b = moverOf(w, p);
   const mine = girth(b);
   const aim = aimOf(p);
@@ -163,6 +166,8 @@ export function planPush(w: World, index: number, notch: number): Push {
       best = { type: 'shove', target: t, x: q.x, y: q.y };
     }
   }
+  // With a tray up and nothing to push, the top of the pile is what you have to throw.
+  if (best.type === 'none' && hands) return { type: 'throw', item: topOfPile(w, index) ?? hands };
   // In a trolley, the groceries are the fuel.
   if (best.type === 'none' && p.riding >= 0) {
     const item = topItem(w, p.riding);
@@ -170,6 +175,27 @@ export function planPush(w: World, index: number, notch: number): Push {
   }
   if (best.type === 'none' && notch >= 3 && p.socks > 0) return { type: 'sock' };
   return best;
+}
+
+/** What a player has stacked on their tray, from the bottom up. */
+export function pileOf(w: World, index: number): Body[] {
+  return w.bodies.filter((o) => o.alive && o.heldBy === index && o.stack > 0).sort((a, b) => a.stack - b.stack);
+}
+
+const topOfPile = (w: World, index: number): Body | undefined => pileOf(w, index).pop();
+
+/** Puts something on top of the pile. The player must already carry a tray. */
+export function stackOn(w: World, index: number, item: Body): void {
+  item.stack = pileOf(w, index).length + 1;
+  item.heldBy = index;
+  settleMass(w, moverOf(w, w.players[index]));
+  followHands(w, w.players[index]);
+}
+
+/** Takes something off the pile, and closes the gap it leaves. It keeps the player's speed. */
+export function unstack(w: World, index: number, item: Body): void {
+  for (const o of pileOf(w, index)) if (o.stack > item.stack) o.stack--;
+  freeFromHands(w, w.players[index], item);
 }
 
 /**
@@ -224,7 +250,8 @@ function release(w: World, index: number): void {
       item.vx = b.vx;
       item.vy = b.vy;
       item.spin = 0;
-    } else detach(w, p);
+    } else if (item.stack > 0) unstack(w, index, item);
+    else detach(w, p);
     w.events.push({ type: 'throw', player: index, item: item.id, notch });
   }
   // Holding on to something while you throw would swallow the kick.
@@ -320,18 +347,22 @@ function letGo(p: Player): void {
   p.gripping = -1;
 }
 
-function detach(w: World, p: Player): void {
-  const item = w.bodies[p.carrying];
+function freeFromHands(w: World, p: Player, item: Body): void {
   const b = bodyOf(w, p);
   item.heldBy = -1;
+  item.stack = 0;
   item.support = AIR;
   item.vx = b.vx;
   item.vy = b.vy;
   item.vz = 0;
   item.spin = 0;
+  settleMass(w, moverOf(w, p));
+}
+
+function detach(w: World, p: Player): void {
+  freeFromHands(w, p, w.bodies[p.carrying]);
   p.carrying = -1;
   p.grabLocked = true;
-  settleMass(w, b);
 }
 
 /** Lets go of whatever they carry. It keeps their speed and flies on. */
@@ -340,6 +371,14 @@ export function dropCarried(w: World, index: number, lift = 0.8): void {
   if (p.carrying < 0) return;
   const item = w.bodies[p.carrying];
   const b = moverOf(w, p);
+  pileOf(w, index).forEach((o, i) => {
+    freeFromHands(w, p, o);
+    o.vx += cos(p.facing) * TRAY.scatter * (i + 1);
+    o.vy += sin(p.facing) * TRAY.scatter * (i + 1);
+    o.vz = lift;
+    o.ignore = b.id;
+    o.ignoreTicks = 14;
+  });
   detach(w, p);
   placeInFront(w, b, item, cos(p.facing), sin(p.facing), SHOVE.throwHeight * 0.8);
   item.vz = lift;
@@ -350,7 +389,8 @@ export function dropCarried(w: World, index: number, lift = 0.8): void {
 
 function updateGrab(w: World, index: number, held: number, pressed: number): void {
   const p = w.players[index];
-  if (pressed & Button.Grab && p.carrying >= 0) {
+  const oneHand = p.carrying >= 0 && !!KINDS[w.bodies[p.carrying].kind].oneHand;
+  if (pressed & Button.Grab && p.carrying >= 0 && !oneHand) {
     const basket = basketInReach(w, p);
     if (basket) {
       const item = w.bodies[p.carrying];
@@ -369,7 +409,7 @@ function updateGrab(w: World, index: number, held: number, pressed: number): voi
   }
   if (p.gripping >= 0 && !w.bodies[p.gripping].alive) p.gripping = -1;
   // Keep reaching while the button is held, so you can catch things as you fly past.
-  if (p.carrying >= 0 || p.gripping >= 0 || p.grabLocked) return;
+  if ((p.carrying >= 0 && !oneHand) || p.gripping >= 0 || p.grabLocked) return;
 
   const b = moverOf(w, p);
   const mine = girth(b);
@@ -380,6 +420,8 @@ function updateGrab(w: World, index: number, held: number, pressed: number): voi
   let at = { x: 0, y: 0 };
   for (const t of w.bodies) {
     if (!isLoose(t) || t === b || t.id === b.support || t.z > 1.6) continue;
+    // The hand that is left can hang on to things, but not pick them up.
+    if (oneHand && t.kind !== 'player' && t.mass > 0 && t.mass <= GRAB.carryMass) continue;
     // Hands meet hands, and they slide round a post, so both are held by the middle.
     const byMiddle = t.kind === 'player' || KINDS[t.kind].post;
     const q = closestPoint(t, b.x, b.y);
@@ -433,7 +475,7 @@ function updateGrab(w: World, index: number, held: number, pressed: number): voi
   }
 }
 
-function pickUp(w: World, index: number, item: Body): void {
+export function pickUp(w: World, index: number, item: Body): void {
   const p = w.players[index];
   const b = moverOf(w, p);
   // Catching something heavy that is moving takes you with it.
@@ -446,18 +488,29 @@ function pickUp(w: World, index: number, item: Body): void {
   w.events.push({ type: 'pickup', player: index });
 }
 
+function hold(item: Body, b: Body, x: number, y: number, z: number, angle: number): void {
+  item.x = x;
+  item.y = y;
+  item.z = z;
+  item.angle = angle;
+  item.vx = b.vx;
+  item.vy = b.vy;
+}
+
 /** Keeps a carried item in its player's hands. */
 export function followHands(w: World, p: Player): void {
   if (p.carrying < 0) return;
   const b = bodyOf(w, p);
   const item = w.bodies[p.carrying];
-  const d = b.r + girth(item) * 0.6;
-  item.x = b.x + cos(p.facing) * d;
-  item.y = b.y + sin(p.facing) * d;
-  item.z = b.z + 0.62;
-  item.angle = p.facing;
-  item.vx = b.vx;
-  item.vy = b.vy;
+  const oneHand = !!KINDS[item.kind].oneHand;
+  const d = oneHand ? TRAY.reach : b.r + girth(item) * 0.6;
+  // Facing a wall, hold it in close and not through the wall.
+  const x = clamp(b.x + cos(p.facing) * d, 0.05, w.floor.width - 0.05);
+  const y = clamp(b.y + sin(p.facing) * d, 0.05, w.floor.depth - 0.05);
+  hold(item, b, x, y, b.z + (oneHand ? TRAY.height : 0.62), p.facing);
+  if (!oneHand) return;
+  for (const o of w.bodies)
+    if (o.stack > 0 && o.heldBy === item.heldBy) hold(o, b, item.x, item.y, item.z + item.h + (o.stack - 1) * TRAY.step, p.facing);
 }
 
 // --- Flop ------------------------------------------------------------------
@@ -557,11 +610,21 @@ export function updateSocks(w: World, index: number, moved: number): void {
   const b = bodyOf(w, p);
   if (p.riding >= 0) return;
   const under = surfaceUnder(w, b);
-  if (under === Surface.Butter) p.butter = BUTTER.trailMetres;
-  else if (under === Surface.Honey) {
+  if (under === Surface.Honey) {
     p.butter = 0;
     if (p.carrying >= 0 && len(b.vx, b.vy) > HONEY_FLING_SPEED) dropCarried(w, index);
-  } else if (under === Surface.Wax && p.butter > 0 && moved > 0) {
+    return;
+  }
+  if (under === Surface.Butter && moved > 0) {
+    // Look just ahead, or the trail under their own feet would top them up for ever.
+    const v = len(b.vx, b.vy);
+    const ahead = BUTTER.trailRadius + CELL;
+    if (v > 0 && w.floor.at(b.x + (b.vx / v) * ahead, b.y + (b.vy / v) * ahead) === Surface.Butter) {
+      p.butter = BUTTER.trailMetres;
+      return;
+    }
+  }
+  if ((under === Surface.Wax || under === Surface.Butter) && p.butter > 0 && moved > 0) {
     // The trail thins out as it runs dry.
     const left = p.butter / BUTTER.trailMetres;
     w.floor.paint(b.x, b.y, BUTTER.trailRadius * (0.55 + 0.45 * left), Surface.Butter, true);

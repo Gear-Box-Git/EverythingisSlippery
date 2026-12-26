@@ -1,13 +1,13 @@
 import type { GameMode } from '../modes/mode';
 import type { GameView } from '../render/view';
-import type { World } from '../sim/world';
+import type { Body, World } from '../sim/world';
 
 /** What a mode adds to the screen: extra cards, and extra things in the room such as lasers or order bubbles. */
 export interface ModeShow {
   /** After every tick, once `world.events` is filled in. */
   react?(w: World): void;
-  /** Once per picture, just before it is drawn. */
-  draw?(w: World, dt: number): void;
+  /** Once per picture, just before it is drawn. `seen` gives where a body is drawn, blended between ticks. */
+  draw?(w: World, dt: number, seen: (b: Body) => Seen): void;
   /** Take away everything you added. The menu shows straight after. */
   dispose(): void;
 }
@@ -18,6 +18,24 @@ export interface ShowContext {
   root: HTMLElement;
   /** Which of LOOKS each player chose. */
   looks: readonly number[];
+  /** What each player presses, in words. */
+  controls: readonly Controls[];
+}
+
+/** The names of someone's controls, such as "WASD" or "Space or F". */
+export interface Controls {
+  move: string;
+  shove: string;
+  grab: string;
+  flop: string;
+}
+
+/** Where something is drawn. */
+export interface Seen {
+  x: number;
+  y: number;
+  z: number;
+  angle: number;
 }
 
 /** Every `src/ui/modes/<name>.ts` exports one of these as its default. */

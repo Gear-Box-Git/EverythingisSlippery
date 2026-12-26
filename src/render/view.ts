@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import type { Seen } from '../game/registry';
 import type { GameMap } from '../maps/map';
 import { type Forecast, forecast } from '../sim/predict';
-import { Surface } from '../sim/tuning';
+import { DT, Surface } from '../sim/tuning';
 import { AIR, type Body, type World } from '../sim/world';
 import { Character } from './character';
 import { Effects } from './effects';
@@ -18,13 +19,6 @@ const SPILL_COLOUR: Record<number, number> = {
   [Surface.Honey]: 0xe07a00,
 };
 
-interface Seen {
-  x: number;
-  y: number;
-  z: number;
-  angle: number;
-}
-
 /** Draws a world. It reads the simulation and never changes it. */
 export class GameView {
   readonly stage: Stage;
@@ -32,15 +26,23 @@ export class GameView {
   private readonly characters: Character[] = [];
   private readonly lines: SlideLine[] = [];
   private readonly forecasts: (Forecast | null)[] = [];
-  private readonly effects = new Effects();
+  /** Puffs and splashes, for a mode to add its own. */
+  readonly effects = new Effects();
   private readonly spills: SpillView;
   private before: Seen[] = [];
   private nextForecast = 0;
   private time = 0;
+  private blend = 1;
   private readonly room: Room;
   private readonly outfit: Outfit;
 
-  constructor(canvas: HTMLCanvasElement, map: GameMap, w: World) {
+  /** `looks` says which of LOOKS each player chose. Left out, player 1 is the first, and so on. */
+  constructor(
+    canvas: HTMLCanvasElement,
+    map: GameMap,
+    w: World,
+    private readonly looks: readonly number[] = LOOKS.map((_, i) => i),
+  ) {
     this.room = buildRoom(map.theme, map.width, map.depth);
     this.outfit = OUTFIT_FOR[map.theme];
     this.stage = new Stage(canvas, map.width, map.depth, this.room.light);
@@ -50,9 +52,31 @@ export class GameView {
     this.remember(w);
   }
 
+  /** The model of a body, once it has been drawn, for a mode that dresses it up. */
+  modelOf(b: Body): THREE.Object3D | null {
+    return this.models[b.id] ?? null;
+  }
+
   /** Call just before each tick, so that drawing can blend between ticks. */
   remember(w: World): void {
     this.before = w.bodies.map(({ x, y, z, angle }) => ({ x, y, z, angle }));
+  }
+
+  /** Where a body is drawn: between where it was a tick ago and where it is now. */
+  readonly seen = (b: Body): Seen => {
+    const o = this.before[b.id] ?? b;
+    const k = this.blend;
+    return {
+      x: o.x + (b.x - o.x) * k,
+      y: o.y + (b.y - o.y) * k,
+      z: o.z + (b.z - o.z) * k,
+      angle: o.angle + (b.angle - o.angle) * k,
+    };
+  };
+
+  /** Sets the blend before anything asks for `seen`. */
+  blendTo(blend: number): void {
+    this.blend = blend;
   }
 
   /** Call after each tick. */
@@ -72,7 +96,7 @@ export class GameView {
         const b = w.bodies[p.body];
         const dx = Math.cos(p.facing);
         const dy = Math.sin(p.facing);
-        this.effects.jet(b.x + dx * 0.65, b.z + 0.8, b.y + dy * 0.65, dx, dy, 0xffffff);
+        this.effects.foam(b.x + dx * 0.65, b.z + 0.8, b.y + dy * 0.65, dx, dy, DT);
       } else if (e.type === 'spill') this.effects.burst(e.x, 0.15, e.y, 22, 2.4, SPILL_COLOUR[e.surface], 0.09, 3);
     }
   }
@@ -81,15 +105,8 @@ export class GameView {
   draw(w: World, blend: number, dt: number, active: (player: number) => boolean, focus?: Box): void {
     this.time += dt;
     this.room.update?.(this.time, dt);
-    const at = (b: Body): Seen => {
-      const o = this.before[b.id] ?? b;
-      return {
-        x: o.x + (b.x - o.x) * blend,
-        y: o.y + (b.y - o.y) * blend,
-        z: o.z + (b.z - o.z) * blend,
-        angle: o.angle + (b.angle - o.angle) * blend,
-      };
-    };
+    this.blend = blend;
+    const at = this.seen;
 
     for (const b of w.bodies) {
       if (this.models[b.id] === undefined) {
@@ -117,13 +134,15 @@ export class GameView {
 
     w.players.forEach((p, i) => {
       if (!this.characters[i]) {
-        this.characters[i] = new Character(LOOKS[i % LOOKS.length], this.outfit);
-        this.lines[i] = new SlideLine(LOOKS[i % LOOKS.length].colour);
+        const look = LOOKS[(this.looks[i] ?? i) % LOOKS.length];
+        this.characters[i] = new Character(look, this.outfit);
+        this.lines[i] = new SlideLine(look.colour);
         this.stage.scene.add(this.characters[i].object, this.lines[i].object);
       }
       const b = w.bodies[p.body];
       const s = at(b);
       this.characters[i].object.visible = b.alive;
+      this.characters[i].setGrippySock(p.grippy > 0);
       this.characters[i].update(w, p, b, s.x, s.y, s.z, p.facing, dt, this.time);
       const f = this.forecasts[i] ?? null;
       const other = f?.other ? w.bodies[f.other.body] : undefined;
@@ -162,5 +181,9 @@ export class GameView {
     const b = w.bodies[p.body];
     const worthIt = wanted && b.alive && (p.charge >= 0 || Math.hypot(b.vx, b.vy) > 0.5);
     this.forecasts[i] = worthIt ? forecast(w, i) : null;
+  }
+
+  dispose(): void {
+    this.stage.dispose();
   }
 }
