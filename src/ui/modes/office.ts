@@ -1,7 +1,9 @@
+import type { Object3D } from 'three';
 import type { Controls, ModeEntry, ModeShow, ShowContext } from '../../game/registry';
-import { tutorial, tutorialState } from '../../modes/tutorial';
-import { FloorBit, LESSON_COUNT, Lesson, Miss, targets } from '../../modes/tutorial/lessons';
+import { STOP_TICKS, tutorial, tutorialState } from '../../modes/tutorial';
+import { FloorBit, LESSON_COUNT, LIFT_SPOT, Lesson, Miss, targets } from '../../modes/tutorial/lessons';
 import { LOOKS } from '../../render/looks';
+import { goalMat } from '../../render/rooms/office';
 import { TutorialMarks } from '../../render/tutorialMarks';
 import type { Kind } from '../../sim/kinds';
 import type { World } from '../../sim/world';
@@ -50,7 +52,7 @@ const LESSONS: Record<Lesson, { title: string; say: string; late: string }> = {
   },
   [Lesson.Lift]: {
     title: 'Home time',
-    say: 'Get to the lift and stop inside the ring. Stopping is the game.',
+    say: 'Get to the lift and stop on the green mat. Stopping is the game.',
     late: 'Hold {grab} beside the lift to stop. The wall is not going anywhere.',
   },
 };
@@ -94,10 +96,17 @@ class OfficeShow implements ModeShow {
   private readonly marks: TutorialMarks;
   private readonly card: HTMLElement;
   private shown = '';
+  /** How far the lift doors are open, from 0 to 1. */
+  private open = 0;
+  private doors: Object3D[] | null = null;
+  private readonly mat = goalMat(LIFT_SPOT.r);
+  private time = 0;
 
   constructor(private readonly context: ShowContext) {
     this.marks = new TutorialMarks(context.view.stage.camera);
     context.view.stage.scene.add(this.marks.object);
+    this.mat.object.position.set(LIFT_SPOT.x, 0, LIFT_SPOT.y);
+    context.view.stage.scene.add(this.mat.object);
     this.card = document.createElement('div');
     this.card.className = 'lesson';
     this.card.setAttribute('role', 'status');
@@ -120,7 +129,18 @@ class OfficeShow implements ModeShow {
   draw(w: World, dt: number): void {
     const s = tutorialState(w);
     if (s.lesson !== Lesson.Throw) this.marks.clearThrow();
-    this.marks.update(s.passed >= 0 || s.finished ? [] : targets(w), dt);
+    const home = s.finished || (s.lesson === Lesson.Lift && s.passed >= 0);
+    this.open += ((home ? 1 : 0) - this.open) * Math.min(1, dt * 5);
+    // The doors have a small life of their own, so this moves what hangs on them.
+    this.doors ??= this.context.view.stage.scene.getObjectsByProperty('name', 'lift door');
+    for (const d of this.doors) for (const part of d.children) part.position.x = Math.sign(d.position.x) * this.open * 0.72;
+
+    const pointing = s.passed < 0 && !s.finished;
+    this.time += dt;
+    this.mat.object.visible = pointing && s.lesson === Lesson.Lift;
+    this.mat.held = Math.min(1, Math.max(...s.hold) / STOP_TICKS);
+    this.mat.update(this.time, dt);
+    this.marks.update(pointing ? targets(w) : [], dt);
     const html = s.finished ? '' : this.html(w);
     if (html === this.shown) return;
     this.shown = html;
@@ -131,6 +151,7 @@ class OfficeShow implements ModeShow {
 
   dispose(): void {
     this.marks.dispose();
+    this.mat.object.removeFromParent();
     this.card.remove();
   }
 
@@ -164,7 +185,7 @@ class OfficeShow implements ModeShow {
         ? `<div class="floors">${FLOORS.map((f) => {
             const been = people.filter((i) => s.floors[i] & FloorBit[f.name]);
             const dots = been.map((i) => `<i style="background:${colour(i)}"></i>`).join('');
-            return `<div class="${been.length && been.length === people.length ? 'been' : ''}" style="--f:${f.colour}"><b>${f.name}</b>${f.say}<span>${dots}</span></div>`;
+            return `<div class="${been.length && been.length === people.length ? 'been' : ''}" style="--f:${f.colour}"><b>${f.name}</b>${f.say}${people.length > 1 ? `<span>${dots}</span>` : ''}</div>`;
           }).join('')}</div>`
         : '';
     return `${top}<div class="big">${lesson.title}</div><p>${keys(lesson.say)}</p>${floors}${hint ? `<p class="hint">${hint}</p>` : ''}${skip}`;

@@ -103,6 +103,15 @@ describe('the office tutorial', () => {
     expect(s.done[0]).toBe(1);
   });
 
+  it('brings back an extinguisher that is stuck out of reach', () => {
+    const { w } = start(1, Lesson.Jet);
+    const jet = w.bodies.find((o) => o.kind === 'extinguisher')!;
+    step(w, 120);
+    put(jet, 0.15, 0.4);
+    step(w, 60 * 20);
+    expect(jet.x).toBeCloseTo(JETS[0][0], 0);
+  });
+
   it('never waits for an empty seat, and not for ever for a slow player', () => {
     const { w, s } = start(3);
     s.playing = [1, 0, 1];

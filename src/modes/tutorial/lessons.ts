@@ -83,7 +83,7 @@ export function targets(w: World): Target[] {
         .filter((b) => b.alive && ((b.kind === 'extinguisher' && b.heldBy < 0) || (b.kind === 'officeChair' && w.players.every((p) => p.riding !== b.id))))
         .map((b) => ({ x: b.x, y: b.y, z: b.z + b.h }));
     case Lesson.Lift:
-      return [ring(LIFT_SPOT)];
+      return [{ x: LIFT_SPOT.x, y: LIFT_SPOT.y, z: 1.5 }];
     default:
       return [];
   }
