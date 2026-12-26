@@ -1,10 +1,14 @@
 import type { App } from '../../game/app';
+import { MODES } from '../../game/registry';
 import { type Party, type PartySeat, MAX_SEATS, freeLook } from '../../game/party';
 import { type Device, type Press, devices, isPad, isThere } from '../../input/devices';
 import { LOOKS } from '../../render/looks';
 import { Showcase } from '../../render/showcase';
 import { esc, make, pick, setHtml } from '../dom';
 import type { Screen } from '../screen';
+
+const gameName = ({ choice, rounds }: { choice: string; rounds: number }) =>
+  `${choice === 'mix' ? 'The whole building' : (MODES.find((m) => m.mode.id === choice)?.mode.name ?? 'A new game')}, ${rounds === 1 ? '1 round' : `${rounds} rounds`}`;
 
 const GAP = 2;
 const placeX = (i: number) => (i - (MAX_SEATS - 1) / 2) * GAP;
@@ -30,7 +34,7 @@ export class Choose implements Screen {
   constructor(
     private readonly app: App,
     private readonly party: Party,
-    private readonly go: { back(): void; next(): void; learn(d: Device): void },
+    private readonly go: { back(): void; next(): void; learn(d: Device): void; game(): void },
   ) {
     this.show = new Showcase(app.canvas, 0xffd21f, { width: GAP * MAX_SEATS + 0.8, look: 0.25, up: 0.16 });
     const row = pick(this.el, '.slots');
@@ -100,6 +104,7 @@ export class Choose implements Screen {
     const act = b.dataset.do;
     if (act === 'next') this.go.next();
     else if (act === 'learn') this.go.learn(this.party.seats[0]?.device ?? devices()[0]);
+    else if (act === 'game') this.go.game();
     else if (act === 'copy') {
       navigator.clipboard?.writeText(this.party.code ?? '').then(
         () => ((this.copied = performance.now()), this.refresh()),
@@ -132,14 +137,13 @@ export class Choose implements Screen {
           : `<p class="away">${s.connected ? 'On another computer' : 'Lost the connection'}</p>`;
         const arrow = (way: 'left' | 'right') =>
           s.device && !s.ready ? `<button class="arrow" data-do="${way}" data-seat="${i}" aria-label="${way === 'left' ? 'Previous' : 'Next'} character">${way === 'left' ? '‹' : '›'}</button>` : '<span></span>';
-        const about = (look as { about?: string }).about;
         el.className = `slot ${s.ready ? 'ready' : ''}`;
         el.style.setProperty('--c', look.colour);
         setHtml(
           el,
           `<div class="card">
             <div class="who">${arrow('left')}<b class="big">${esc(s.name)}</b>${arrow('right')}</div>
-            ${about ? `<p class="about">${esc(about)}</p>` : ''}
+            <p class="about">${esc(look.title)}</p>
             ${mine}
             ${s.device ? `<button class="tick" data-do="ready" data-seat="${i}">${s.ready ? 'Ready!' : `${esc(k!.shove.split(' or ')[0])} when ready`}</button>` : `<span class="tick">${s.ready ? 'Ready!' : 'Choosing'}</span>`}
           </div>`,
@@ -147,6 +151,7 @@ export class Choose implements Screen {
         // Someone new in this place drops in. The same person in other clothes hops.
         if (this.shown[i] !== s.device) this.show.set(i, null);
         this.show.set(i, { look: s.look, x: placeX(i), height: 0 });
+        this.show.pose(i, s.ready ? 'cheer' : 'idle');
       }
       this.shown[i] = s ? s.device : undefined;
     });
@@ -156,7 +161,9 @@ export class Choose implements Screen {
     const go = seats.find((s) => s.device)?.device?.keys.shove.split(' or ')[0];
     setHtml(
       pick(this.el, '.hint'),
-      n === 0
+      this.party.notice
+        ? esc(this.party.notice)
+        : n === 0
         ? 'Two people can share this keyboard, or three if they’re friends. Gamepads work too.'
         : n === 1
           ? code
@@ -173,9 +180,10 @@ export class Choose implements Screen {
     setHtml(
       pick(this.el, '.foot-buttons'),
       `${!code && n === 1 ? '<button class="card" data-do="learn">Learn to slide</button>' : ''}
+       ${code ? `<p class="card">${game ? `<b>${esc(gameName(game))}</b>` : host ? 'No game chosen yet' : 'The host is choosing a game'}</p>` : ''}
+       ${code && host ? `<button class="card ${game ? '' : 'yellow'}" data-do="game">${game ? 'Change' : 'Choose a game'}</button>` : ''}
        ${this.canGo ? `<button class="card yellow" data-do="next">${code ? 'Start' : 'Choose a game'}</button>` : ''}`,
     );
-    this.extra?.();
     setHtml(
       pick(this.el, '.room'),
       code
@@ -183,12 +191,10 @@ export class Choose implements Screen {
         : '',
     );
   }
-  /** Lets the online lobby add to the page. */
-  extra: (() => void) | null = null;
 
   frame(ms: number): void {
     // A keyboard is always there, but a gamepad can be pulled out.
-    for (const s of this.party.seats) if (s.device && !isThere(s.device)) this.party.leave(s.device);
+    for (const s of this.party.seats) if (s.device && !isThere(s.device) && !(this.party.code && this.party.seats.filter((o) => o.device).length === 1)) this.party.leave(s.device);
     if (this.copied && performance.now() - this.copied > 2000) {
       this.copied = 0;
       this.refresh();

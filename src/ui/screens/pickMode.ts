@@ -26,8 +26,9 @@ export class PickMode implements Screen {
     private readonly looks: readonly number[],
     private readonly go: { back(): void; pick(choice: string, rounds: number): void },
   ) {
+    const first = this.games.length > 1 && settings.lastMode === 'mix' ? 'mix' : (this.games.find((m) => m.mode.id === settings.lastMode) ?? this.games[0]).mode.id;
     const card = (id: string, name: string, kind: string, text: string) =>
-      `<button class="card mode" data-mode="${id}" ${id === settings.lastMode ? 'data-first' : ''}><small>${kind}</small><b class="big">${esc(name)}</b><span>${esc(text)}</span></button>`;
+      `<button class="card mode" data-mode="${id}" ${id === first ? 'data-first' : ''}><small>${kind}</small><b class="big">${esc(name)}</b><span>${esc(text)}</span></button>`;
     this.el = make(
       'page pick',
       `<header class="bar">

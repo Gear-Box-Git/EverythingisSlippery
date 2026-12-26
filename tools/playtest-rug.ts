@@ -121,8 +121,8 @@ for (let g = 0; g < rounds; g++) {
     if (s.phase === 0 && s.since % 60 === 30) calls.push([s.clock, fountainIn(w)]);
     for (const c of rugCues(w)) {
       count[c.name] = (count[c.name] ?? 0) + 1;
-      if (c.name === 'rideStart') rideStart = s.clock;
-      if (c.name === 'rideWon' || c.name === 'rideShared' || c.name === 'nobody') {
+      if (c.name === 'rug-ride-start') rideStart = s.clock;
+      if (c.name === 'rug-ride-won' || c.name === 'rug-ride-shared' || c.name === 'rug-nobody') {
         lengths.push((s.clock - rideStart) / 60);
         if (s.aloneTicks < 180) for (const [at, said] of calls) if (at > s.clock - 240) (guesses++, (guess += Math.abs(said - (s.clock - at) / 60)));
         calls.length = 0;
@@ -141,8 +141,8 @@ lengths.sort((a, b) => a - b);
 const per = (n = 0) => (n / rounds).toFixed(1);
 console.log(
   `${crowd} playing, ${rounds} rounds of ${per(lengths.length)} rides (${lengths[0].toFixed(1)} to ${lengths.at(-1)!.toFixed(1)} s, typically ${lengths[lengths.length >> 1].toFixed(1)}), longest round ${Math.max(...longest).toFixed(0)} s\n` +
-    `  rides a round: won alone ${per(count.rideWon)}, shared ${per(count.rideShared)}, nobody ${per(count.nobody)}\n` +
-    `  per round: ${per(shoves)} shoves, ${per(count.fellOff)} falls, ${per(count.climbedOn)} climbs back, ${per(count.splash)} splashes\n` +
+    `  rides a round: won alone ${per(count['rug-ride-won'])}, shared ${per(count['rug-ride-shared'])}, nobody ${per(count['rug-nobody'])}\n` +
+    `  per round: ${per(shoves)} shoves, ${per(count['rug-fell'])} falls, ${per(count['rug-climbed'])} climbs back, ${per(count['rug-splash'])} splashes\n` +
     `  points by seat, best player first: ${byRank.map((x) => per(x)).join('  ')}; winner leads by ${per(lead)}, clear winner in ${decided} of ${rounds}\n` +
     `  countdown is out by ${(guess / Math.max(1, guesses)).toFixed(2)} s in the last 4 s\n  ${totals.map((x) => x.join('-')).join('  ')}`,
 );
