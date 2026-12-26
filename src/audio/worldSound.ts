@@ -286,7 +286,8 @@ export class WorldSound {
       if (b.mass === 0 || def.driven || typeof surfaceUnder(w, b) !== 'number') continue;
       const v = speedOf(b);
       const loud = clamp01((v - 0.15) / 4) ** 0.8;
-      if (def.flat) add('rug', 'slide-rug', loud * clamp01(0.5 + b.hx / 4), 0.8 + v * 0.05, b.x);
+      if (b.kind === 'guard') add('guard', SLIDE[w.floor.at(b.x, b.y)], loud * 0.6, 0.8 + v * 0.05, b.x);
+      else if (def.flat) add('rug', 'slide-rug', loud * clamp01(0.5 + b.hx / 4), 0.8 + v * 0.05, b.x);
       else if (def.basket) add(`cart${b.id}`, 'slide-trolley', loud * 0.8, 0.8 + v * 0.08, b.x);
       else if (def.rolls) add('chair', 'slide-chair', loud * 0.7, 0.85 + v * 0.07, b.x);
       else if (b.mass > 8) add('furniture', 'slide-furniture', loud * clamp01(b.mass / 45) * 0.8, 1.1 - clamp01(b.mass / 90) * 0.3 + v * 0.03, b.x);

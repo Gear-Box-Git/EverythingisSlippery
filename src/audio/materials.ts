@@ -5,7 +5,7 @@ import type { SoundId } from './library';
 export type Material = 'wall' | 'wood' | 'metal' | 'ceramic' | 'glass' | 'soft' | 'can' | 'trolley' | 'food' | 'player';
 
 const MATERIAL: Partial<Record<Kind, Material>> = {
-  player: 'player', wall: 'wall', counter: 'wood', sink: 'metal', column: 'wall', table: 'wood', chair: 'wood',
+  player: 'player', guard: 'player', wall: 'wall', counter: 'wood', sink: 'metal', column: 'wall', table: 'wood', chair: 'wood',
   plant: 'ceramic', sign: 'can', rug: 'soft', plate: 'ceramic', burger: 'food', cake: 'food', jelly: 'food',
   sock: 'soft', butterDish: 'ceramic', soap: 'can', honeyJar: 'glass',
   polisher: 'metal', grippySock: 'soft', extinguisher: 'metal', tray: 'metal', drink: 'glass',
